@@ -1,0 +1,43 @@
+# Данные
+/data/
+*.xlsx
+
+# Рабочие заметки
+docs/handoff.md
+
+# Python
+.venv/
+__pycache__/
+
+# Локальные настройки Claude
+.claude/settings.local.json
+
+# Локальные файлы: есть на компьютере, в публичный репозиторий не попадают (папка /data/ — выше)
+/CLAUDE.md
+/PROJECT_STATE.md
+/.claude/
+/docs/catalog_v1.csv
+/docs/CATALOG.md
+/docs/DATA_ISSUES.md
+/docs/REGISTRY_REVIEW.md
+/docs/DATA_PASSPORT.md
+/docs/catalog_extended.csv
+/scripts/build_catalog.py
+/scripts/build_catalog_extended.py
+/docs/DATA_RECHECK.md
+/scripts/_local/
+/docs/_local/
+/docs/indicators_without_source.md
+/docs/indicator_sources.csv
+/docs/glow_without_replacement.csv
+/docs/glow_replacements.csv
+/docs/education_candidates.csv
+/docs/extra_names.csv
+/scripts/trace_sources.py
+/scripts/scan_education.py
+/scripts/replace_glow.py
+/scripts/paper_indicators.py
+/scripts/inspect_data.py
+/scripts/build_extra_names.py
+/scripts/build_key_indicators.py
+/scripts/check_author_data.py

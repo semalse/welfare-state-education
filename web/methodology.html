@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Methodology — Welfare State and Education: Analytics Showcase</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Welfare State and Education</a>
+    <nav aria-label="Site">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explorer</a>
+      <a href="analyses.html">Analyses</a>
+      <a href="methodology.html" aria-current="page">Methodology</a>
+      <a href="sources.html">Sources</a>
+      <a href="about.html">About</a>
+    </nav>
+  </header>
+  <main class="page">
+    <h1>Methodology</h1>
+    <p>Welfare State and Education: Analytics Showcase is a non-commercial publication of research results. It has no advertising and no paid features.</p>
+
+    <h2 id="modes">Modes and observations</h2>
+    <ul>
+      <li><strong>Time series:</strong> one line per country. Each point is one country in one year.</li>
+      <li><strong>Compare countries:</strong> one bar per country, for one year or a period average. Up to 4 indicators, each in its own panel.</li>
+      <li><strong>Relationship:</strong> one point per country. The observation is a country, not a country-year.</li>
+    </ul>
+    <p>Default years. In Compare countries, it is the latest year that has at least 80% as many countries as the fullest year.
+      With several indicators, the latest year that passes this test for all of them is used; if there is none, the default year of the first one.
+      In Relationship, it is the latest year with at least 30 countries having both indicators; if there is none, the year with the most countries.</p>
+
+    <h2 id="missing">Missing data</h2>
+    <p>A missing value is never turned into zero. It stays a gap in a line, or the country is listed as having no data.
+      The site does not fill gaps itself. Some input data were filled before they reached the site: see
+      <a href="#corrections">Data corrections</a>.</p>
+
+    <h2 id="averages">Period averages</h2>
+    <p>An average is the arithmetic mean of the years that have data. The default period is 6 years.</p>
+    <ul>
+      <li><strong>Compare countries:</strong> a country needs data for at least half of the years in the period.
+        The site shows how many years were used, for example 5/6.</li>
+      <li><strong>Relationship, common years only (strict, default):</strong> X and Y are averaged over the same years,
+        where both have data. A country needs at least 5 such years.</li>
+      <li><strong>Relationship, each indicator over its own years:</strong> X and Y are averaged separately.
+        A country needs at least 3 years of each. Use it for series measured in different years, such as ESS or PISA data.
+        You must switch it on yourself. The site then shows this note: “Indicators are averaged over different years;
+        for fast-changing series (for example, unemployment) the comparison is less strict.”</li>
+    </ul>
+    <p>Ordinal scales are not averaged.</p>
+
+    <h2 id="transformations">Transformations</h2>
+    <p>They are available only in Time series.</p>
+    <ul>
+      <li><strong>Index (base year = 100):</strong> value ÷ value in the base year × 100. A country with no value, zero or a
+        negative value in the base year is left out and listed.</li>
+      <li><strong>Annual change, %:</strong> (value ÷ previous year's value − 1) × 100. This is a <em>relative</em> change for every
+        indicator, including shares: from 2% to 3% is +50%, not +1 percentage point. It needs two neighbouring years and a
+        previous value above zero. Otherwise there is a gap.</li>
+      <li><strong>Log scale:</strong> changes the axis only, not the data. Values of zero or below are not shown. It cannot be used with annual change.</li>
+    </ul>
+    <p>All three are switched off for ordinal scales and for indicators that have negative values.</p>
+
+    <h2 id="statistics">Statistics in the tables</h2>
+    <p>n, mean, median, standard deviation (sample, divisor n − 1; not shown if n is below 2), minimum and maximum.
+      Missing values are not used. For ordinal scales (Level, Coord, gov_party; values 1–5) only n, median, minimum and maximum are shown.</p>
+
+    <h2 id="relationship">Relationship between two indicators</h2>
+    <ul>
+      <li>Pearson correlation r (linear) and Spearman correlation ρ (by rank). Equal values get the same average rank.
+        Values that differ only by computer rounding count as equal.</li>
+      <li>A straight line by simple regression: slope, intercept and R² (share of Y variation explained by the line).</li>
+      <li>The line and coefficients are shown only with at least 30 countries. Below that you see the points and n.</li>
+      <li>Selected countries are only highlighted. The line is always calculated for all countries with data.</li>
+      <li>Ordinal scales are not offered in this mode.</li>
+      <li>p-values are not calculated. The countries are not a random sample, so a p-value would be easy to misread.</li>
+      <li><strong>Correlation is not causation.</strong></li>
+    </ul>
+    <p>Worked examples with several windows of years and a check for influential countries are on the <a href="analyses.html">Analyses</a> page.</p>
+
+    <h2 id="units">Units</h2>
+    <p>Shares and rates are shown in percent. Where a source stores them as 0–1 (1 = 100%), they are multiplied by 100.
+      Values above 100% are possible for replacement rates. Index points, 0–1 indices, ordinal scales, ratios, money, years,
+      ages and counts are not converted. Some units have not been checked against the source documentation; they are marked
+      “unit not verified”.</p>
+
+    <h2 id="corrections">Data corrections</h2>
+    <p>The source files are not edited. These changes are made when the site data is built:</p>
+    <ul>
+      <li><strong>Shares to percent (× 100):</strong> Pub_SocExP_Total, barg, ter_attain_25_34, ter_attain_35_44,
+        pubaid_merged_ps_pc, RR, UE_COV, SK_RR_S100, SP_RR_S100, PENCOV, uz2inds, TAX_S100.</li>
+      <li><strong>Placeholder zeros turned into gaps</strong> (impossible zeros or zeros made from empty inputs; only these cases):
+        public social expenditure for Latvia 1995–1996 (total and cash), Slovenia 1995 and Norway 1981–1984 (cash);
+        student loans for Malta 2022; unemployment generosity for South Korea 2020; pension replacement rate for Sweden 2020;
+        ESS odds ratio, age 18–22, for Croatia 1994 and Poland 1994–1995; education expenditure for Turkey 1998.
+        Other zeros stay zeros.</li>
+      <li><strong>Gini and redistribution:</strong> missing values for 14 countries are taken from SWIID 9.8.</li>
+      <li><strong>Joined series:</strong> student aid (pubaid_merged) joins OECD data (2004–2010) and Eurostat data (2013–2022).
+        There is no data for 2011–2012.</li>
+      <li><strong>Author's indices:</strong> the school tracking index and the labour market coordination index were computed
+        by the author from input series where gaps had been filled.</li>
+    </ul>
+    <p>The code and data files are in the project repository: <a href="https://github.com/semalse/welfare-state-education" target="_blank" rel="noopener">github.com/semalse/welfare-state-education</a>.</p>
+
+    <h2 id="limitations">Known limitations</h2>
+    <p>Some series may contain breaks, revisions or errors inherited from the original sources. Please check the original
+      source before relying on individual values.</p>
+    <ul>
+      <li><strong>Rare series.</strong> Some indicators never have 30 countries in one year (for example the ESS odds ratios and
+        vocational enrolment), so no line is shown for a single year. Several student support indicators exist for 2020 only.</li>
+      <li><strong>Changes in method.</strong> Employment protection mixes OECD versions; student aid changes source after 2010.</li>
+      <li><strong>ESS odds ratios.</strong> The code that computed them is not available; sample sizes and confidence intervals are not stated.</li>
+      <li><strong>Similar names.</strong> Replacement rates from CWEP, SIED and the OECD calculator use different methods. Do not compare them directly.</li>
+      <li><strong>Years and countries.</strong> Series start in different years. Kosovo is missing from many series.
+        Some values before 1991 may refer to countries that did not exist then in their present form.</li>
+      <li><strong>Revisions and rounding.</strong> The World Bank revises past years. Some values in the author's file are rounded.</li>
+    </ul>
+  </main>
+</body>
+</html>

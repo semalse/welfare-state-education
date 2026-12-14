@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Explorer — Welfare State and Education: Analytics Showcase</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Welfare State and Education</a>
+    <nav aria-label="Site">
+      <a href="index.html">Home</a>
+      <a href="explorer.html" aria-current="page">Explorer</a>
+      <a href="analyses.html">Analyses</a>
+      <a href="methodology.html">Methodology</a>
+      <a href="sources.html">Sources</a>
+      <a href="about.html">About</a>
+    </nav>
+  </header>
+  <main class="explorer">
+    <h1 class="sr-only">Explorer</h1>
+    <details id="settings" class="controls" open>
+      <summary>Settings</summary>
+      <div id="indicator-block">
+        <label for="indicator-search">Indicator</label>
+        <p id="picked-hint" class="meta" hidden>Up to 4 indicators. The first one sets the country order.</p>
+        <ol id="picked" aria-label="Selected indicators" hidden></ol>
+        <input id="indicator-search" type="search" placeholder="Search indicators">
+        <div id="indicator" class="list" role="radiogroup" aria-label="Indicator"></div>
+        <p id="indicator-empty" hidden>No indicators found.</p>
+        <p id="availability" class="meta"></p>
+      </div>
+
+      <div id="relation-axes" hidden>
+        <label>X axis <select id="axis-x"></select></label>
+        <label>Y axis <select id="axis-y"></select></label>
+      </div>
+
+      <div class="years" id="period">
+        <label>From <select id="from"></select></label>
+        <label>To <select id="to"></select></label>
+      </div>
+
+      <div id="transform-settings">
+        <div class="years">
+          <label>Transformation <select id="transform">
+            <option value="none">None</option>
+            <option value="index">Index (base year = 100)</option>
+            <option value="change">Annual change, % (relative)</option>
+          </select></label>
+          <label id="base-label" hidden>Base year <select id="base"></select></label>
+        </div>
+        <label class="check"><input id="log-scale" type="checkbox"> Log scale</label>
+        <p id="transform-help" class="meta" role="status"></p>
+      </div>
+
+      <div class="years" id="compare-settings" hidden>
+        <label>View <select id="view">
+          <option value="single">Single year</option>
+          <option value="average">Period average</option>
+        </select></label>
+        <label id="sort-label">Sort <select id="sort">
+          <option value="desc">Descending</option>
+          <option value="asc">Ascending</option>
+          <option value="name">By name</option>
+        </select></label>
+      </div>
+      <div class="years" id="single-year" hidden>
+        <label>Year <select id="year"></select></label>
+      </div>
+      <div class="years" id="average-period" hidden>
+        <label>From <select id="start"></select></label>
+        <label>To <select id="end"></select></label>
+      </div>
+      <div id="avg-method" hidden>
+        <label>How to average <select id="avg">
+          <option value="common">Common years only (strict)</option>
+          <option value="own">Each indicator over its own years</option>
+        </select></label>
+      </div>
+
+      <div class="row">
+        <label for="country-search">Countries (<span id="selected-count"></span>)</label>
+        <span>
+          <button id="select-all" type="button">Select all</button>
+          <button id="clear" type="button">Clear</button>
+        </span>
+      </div>
+      <button id="chips-toggle" type="button" aria-controls="chips" hidden></button>
+      <ul id="chips" aria-label="Selected countries"></ul>
+      <input id="country-search" type="search" placeholder="Search countries">
+      <div id="countries" class="list"></div>
+    </details>
+
+    <section class="result">
+      <nav class="modes" aria-label="Mode">
+        <button type="button" data-mode="time" aria-pressed="true">Time series</button>
+        <button type="button" data-mode="compare" aria-pressed="false">Compare countries</button>
+        <button type="button" data-mode="relation" aria-pressed="false">Relationship</button>
+      </nav>
+      <div id="single">
+      <h2 id="title"></h2>
+      <p>Unit: <span id="unit"></span></p>
+      <p id="message" role="status"></p>
+      <p id="average-note" hidden></p>
+      <p id="counter"></p>
+      <div id="chart"></div>
+      <p id="no-data"></p>
+      <p id="transform-info"></p>
+      <p id="transform-excluded"></p>
+      <p id="log-note"></p>
+      <div id="stats-table"></div>
+      <div id="facts" class="meta"></div>
+      <p class="meta"><span id="gap-note"></span></p>
+      </div>
+      <div id="multi" hidden>
+        <p id="year-note"></p>
+        <p id="multi-message" role="status"></p>
+        <div id="panels"></div>
+      </div>
+      <div id="relation" hidden>
+        <h2>Relationship between two indicators</h2>
+        <p id="relation-axes-note"></p>
+        <p id="relation-year-note"></p>
+        <p id="relation-message" role="status"></p>
+        <p id="relation-counter"></p>
+        <div id="scatter"></div>
+        <p id="own-note-chart" hidden></p>
+        <p id="relation-filter-note" class="meta"></p>
+        <div id="relation-stats"></div>
+        <p id="relation-no-data"></p>
+        <p class="meta"><strong>Correlation is not causation.</strong></p>
+        <p id="own-note-table" hidden></p>
+        <div id="relation-tables"></div>
+        <div id="relation-sources" class="meta"></div>
+      </div>
+      <div id="export">
+        <button id="download" type="button">Download CSV</button>
+        <p id="export-note" class="meta"></p>
+      </div>
+    </section>
+  </main>
+  <script src="vendor/echarts-6.1.0.min.js"></script>
+  <script type="module" src="app.mjs"></script>
+</body>
+</html>

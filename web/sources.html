@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sources — Welfare State and Education: Analytics Showcase</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Welfare State and Education</a>
+    <nav aria-label="Site">
+      <a href="index.html">Home</a>
+      <a href="explorer.html">Explorer</a>
+      <a href="analyses.html">Analyses</a>
+      <a href="methodology.html">Methodology</a>
+      <a href="sources.html" aria-current="page">Sources</a>
+      <a href="about.html">About</a>
+    </nav>
+  </header>
+  <main class="page">
+    <h1>Sources</h1>
+    <p>Where each indicator comes from. “[not verified]” means the license terms were not checked for this dataset.
+      “not stated” means the information is not recorded. Please also credit the original source when you reuse data.</p>
+    <p>Each series keeps the terms of its own source. This site is not affiliated with, or endorsed by, the OECD,
+      UNESCO, the European Social Survey or any other source. The table gives the source details for each series,
+      with a link where one is recorded.</p>
+    <p id="load-error" role="status"></p>
+    <div class="table-wide">
+      <table class="sources">
+        <thead><tr><th scope="col">Source</th><th scope="col">Organization</th><th scope="col">Version</th>
+          <th scope="col">License or terms</th><th scope="col">Link</th><th scope="col">Indicators</th></tr></thead>
+        <tbody id="sources"></tbody>
+      </table>
+    </div>
+  </main>
+  <script type="module" src="pages.mjs"></script>
+</body>
+</html>

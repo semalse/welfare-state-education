@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>
+    // Старые ссылки на конструктор вели на главную: отправляем их на explorer.html с теми же настройками.
+    if (/[?&](mode|indicator|countries|x|y)=/.test(location.search)) location.replace("explorer.html" + location.search + location.hash);
+  </script>
+  <title>Welfare State and Education: Analytics Showcase</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">Welfare State and Education</a>
+    <nav aria-label="Site">
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="explorer.html">Explorer</a>
+      <a href="analyses.html">Analyses</a>
+      <a href="methodology.html">Methodology</a>
+      <a href="sources.html">Sources</a>
+      <a href="about.html">About</a>
+    </nav>
+  </header>
+  <main class="page">
+    <h1>Welfare State and Education: Analytics Showcase</h1>
+    <p>A tool for exploring a cross-country dataset: 72 countries and 60 indicators, mostly for the years 1975–2025.
+      Some series start in 1960. Many series are shorter, and many have gaps.</p>
+
+    <h2>Three ways to look at the data</h2>
+    <ul>
+      <li><strong>Time series.</strong> How an indicator changes over the years in the countries you pick.<br>
+        <a href="explorer.html?mode=time&amp;indicator=SL.UEM.TOTL.ZS&amp;countries=DEU,FRA,POL,SWE&amp;from=2000&amp;to=2024">Example: unemployment in Germany, France, Poland and Sweden, 2000–2024</a></li>
+      <li><strong>Compare countries.</strong> Countries side by side, for one year or a period average.<br>
+        <a href="explorer.html?mode=compare&amp;indicator=SP.DYN.LE00.IN&amp;countries=DEU,FRA,POL,SWE,USA,JPN&amp;sort=desc">Example: life expectancy in six countries</a></li>
+      <li><strong>Relationship.</strong> Two indicators on one scatter chart, one point per country.<br>
+        <a href="explorer.html?mode=relation&amp;x=NY.GDP.PCAP.PP.CD&amp;y=SP.DYN.LE00.IN&amp;countries=">Example: GDP per capita and life expectancy</a></li>
+    </ul>
+
+    <h2>Indicators by block</h2>
+    <p id="load-error" role="status"></p>
+    <ul id="blocks"></ul>
+
+    <h2>Read more</h2>
+    <ul>
+      <li><a href="analyses.html">Analyses</a>: four short looks at relationships between countries.</li>
+      <li><a href="methodology.html">Methodology</a>: how numbers are calculated and what to be careful about.</li>
+      <li><a href="sources.html">Sources</a>: where each indicator comes from and under what terms.</li>
+      <li><a href="about.html">About</a>: the author, how to cite, how to report an error.</li>
+    </ul>
+  </main>
+  <script type="module" src="pages.mjs"></script>
+</body>
+</html>
