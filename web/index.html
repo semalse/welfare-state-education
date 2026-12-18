@@ -16,7 +16,6 @@
     <nav aria-label="Site">
       <a href="index.html" aria-current="page">Home</a>
       <a href="explorer.html">Explorer</a>
-      <a href="analyses.html">Analyses</a>
       <a href="methodology.html">Methodology</a>
       <a href="sources.html">Sources</a>
       <a href="about.html">About</a>
@@ -24,17 +23,97 @@
   </header>
   <main class="page">
     <h1>Welfare State and Education: Analytics Showcase</h1>
-    <p>A tool for exploring a cross-country dataset: 72 countries and 60 indicators, mostly for the years 1975–2025.
+    <p>A tool for exploring a cross-country dataset: 72 countries and 152 indicators, mostly for the years 1975–2025.
       Some series start in 1960. Many series are shorter, and many have gaps.</p>
 
-    <h2>Three ways to look at the data</h2>
-    <ul>
-      <li><strong>Time series.</strong> How an indicator changes over the years in the countries you pick.<br>
-        <a href="explorer.html?mode=time&amp;indicator=SL.UEM.TOTL.ZS&amp;countries=DEU,FRA,POL,SWE&amp;from=2000&amp;to=2024">Example: unemployment in Germany, France, Poland and Sweden, 2000–2024</a></li>
-      <li><strong>Compare countries.</strong> Countries side by side, for one year or a period average.<br>
-        <a href="explorer.html?mode=compare&amp;indicator=SP.DYN.LE00.IN&amp;countries=DEU,FRA,POL,SWE,USA,JPN&amp;sort=desc">Example: life expectancy in six countries</a></li>
-      <li><strong>Relationship.</strong> Two indicators on one scatter chart, one point per country.<br>
-        <a href="explorer.html?mode=relation&amp;x=NY.GDP.PCAP.PP.CD&amp;y=SP.DYN.LE00.IN&amp;countries=">Example: GDP per capita and life expectancy</a></li>
+    <h2>What you can do</h2>
+    <p>Each example opens the Explorer with the settings already filled in. You can change any of them.</p>
+    <ul class="examples">
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: three lines rising over time, one per country" focusable="false">
+          <title>Illustration: three lines rising over time, one per country</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <polyline points="14,50 34,42 54,36 74,30 94,24 108,18" fill="none" stroke="#2f6db5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polyline points="14,54 34,50 54,46 74,40 94,38 108,32" fill="none" stroke="#d9822b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polyline points="14,56 34,55 54,52 74,48 94,46 108,44" fill="none" stroke="#2e9d6a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <div class="example-text">
+          <h3>Time series: one indicator, several countries</h3>
+          <p>For example: how has tertiary attainment among young adults changed in five countries since 1995?</p>
+          <a href="explorer.html?mode=time&amp;indicator=ter_attain_25_34&amp;countries=DEU,FRA,KOR,POL,USA&amp;from=1995&amp;to=2023">Open in Explorer</a>
+        </div>
+      </li>
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: three lines indexed to the same starting value and then moving apart" focusable="false">
+          <title>Illustration: three lines indexed to the same starting value and then moving apart</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <line x1="14" y1="36" x2="108" y2="36" stroke="#9aa3ad" stroke-width="1" stroke-dasharray="3 3"/>
+          <polyline points="14,36 34,30 54,22 74,26 94,16 108,14" fill="none" stroke="#c0392b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polyline points="14,36 34,38 54,42 74,40 94,46 108,48" fill="none" stroke="#8e5bb5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polyline points="14,36 34,35 54,34 74,37 94,34 108,35" fill="none" stroke="#1f9fb0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+        </svg>
+        <div class="example-text">
+          <h3>Dynamics across countries</h3>
+          <p>For example: has unemployment moved in the same way in four countries since 2000, when every country is set to 100 in 2000?</p>
+          <a href="explorer.html?mode=time&amp;indicator=SL.UEM.TOTL.ZS&amp;countries=DEU,FRA,POL,SWE&amp;from=2000&amp;to=2023&amp;transform=index&amp;base=2000">Open in Explorer</a>
+        </div>
+      </li>
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: one line with a dashed straight trend line" focusable="false">
+          <title>Illustration: one line with a dashed straight trend line</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <polyline points="14,46 28,38 42,44 56,30 70,36 84,24 98,28 108,18" fill="none" stroke="#2f6db5" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          <line x1="14" y1="44" x2="108" y2="20" stroke="#1d232b" stroke-width="1.5" stroke-dasharray="4 3"/>
+        </svg>
+        <div class="example-text">
+          <h3>Single-country analysis</h3>
+          <p>For example: how does unemployment in Germany change from one year to the next, and what is its trend?</p>
+          <a href="explorer.html?mode=time&amp;indicator=SL.UEM.TOTL.ZS&amp;countries=DEU&amp;from=2000&amp;to=2023&amp;transform=diff&amp;trend=1">Open in Explorer</a>
+        </div>
+      </li>
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: horizontal bars of different length, one per country" focusable="false">
+          <title>Illustration: horizontal bars of different length, one per country</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <rect x="14" y="12" width="84" height="8" fill="#2f6db5"/><rect x="14" y="24" width="66" height="8" fill="#2f6db5"/><rect x="14" y="36" width="50" height="8" fill="#2f6db5"/><rect x="14" y="48" width="30" height="8" fill="#2f6db5"/>
+        </svg>
+        <div class="example-text">
+          <h3>Compare countries in a given year or period</h3>
+          <p>For example: which countries spend the most on education as a share of GDP?</p>
+          <a href="explorer.html?mode=compare&amp;indicator=SE.XPD.TOTL.GD.ZS&amp;countries=DEU,DNK,ESP,FIN,FRA,ITA,KOR,NOR,POL,SWE&amp;sort=desc">Open in Explorer</a>
+        </div>
+      </li>
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: scatter of points with a straight fitted line" focusable="false">
+          <title>Illustration: scatter of points with a straight fitted line</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <circle cx="22" cy="50" r="2.6" fill="#2f6db5"/><circle cx="30" cy="44" r="2.6" fill="#2f6db5"/><circle cx="36" cy="48" r="2.6" fill="#2f6db5"/><circle cx="44" cy="38" r="2.6" fill="#2f6db5"/><circle cx="52" cy="40" r="2.6" fill="#2f6db5"/><circle cx="58" cy="32" r="2.6" fill="#2f6db5"/><circle cx="66" cy="34" r="2.6" fill="#2f6db5"/><circle cx="74" cy="26" r="2.6" fill="#2f6db5"/><circle cx="82" cy="28" r="2.6" fill="#2f6db5"/><circle cx="94" cy="18" r="2.6" fill="#2f6db5"/><circle cx="46" cy="46" r="2.6" fill="#2f6db5"/><circle cx="70" cy="38" r="2.6" fill="#2f6db5"/>
+          <line x1="16" y1="52" x2="104" y2="16" stroke="#1d232b" stroke-width="1.5"/>
+        </svg>
+        <div class="example-text">
+          <h3>Relationship between two indicators</h3>
+          <p>For example: do countries with higher social spending have lower income inequality?</p>
+          <a href="explorer.html?mode=relation&amp;x=Pub_SocExP_Total&amp;y=gini_disp&amp;countries=&amp;year=2019">Open in Explorer</a>
+        </div>
+      </li>
+      <li>
+        <svg class="example-art" viewBox="0 0 120 72" role="img" aria-label="Illustration: vertical bars of different height, one per country" focusable="false">
+          <title>Illustration: vertical bars of different height, one per country</title>
+          <rect x="0.5" y="0.5" width="119" height="71" rx="4" fill="#f6f8fa" stroke="#dde1e6"/>
+          <path d="M12 10V60H110" fill="none" stroke="#9aa3ad" stroke-width="1"/>
+          <rect x="20" y="30" width="12" height="30" fill="#2e9d6a"/><rect x="40" y="18" width="12" height="42" fill="#2e9d6a"/><rect x="60" y="38" width="12" height="22" fill="#2e9d6a"/><rect x="80" y="12" width="12" height="48" fill="#2e9d6a"/><rect x="98" y="44" width="10" height="16" fill="#2e9d6a"/>
+        </svg>
+        <div class="example-text">
+          <h3>Statistics for a period</h3>
+          <p>For example: how large is the change in tertiary attainment, country by country, over 1995–2023?</p>
+          <a href="explorer.html?mode=time&amp;indicator=ter_attain_25_34&amp;countries=DEU,FRA,KOR,POL,USA&amp;from=1995&amp;to=2023&amp;view=stats&amp;metric=trend&amp;statview=chart">Open in Explorer</a>
+        </div>
+      </li>
     </ul>
 
     <h2>Indicators by block</h2>
@@ -43,7 +122,6 @@
 
     <h2>Read more</h2>
     <ul>
-      <li><a href="analyses.html">Analyses</a>: four short looks at relationships between countries.</li>
       <li><a href="methodology.html">Methodology</a>: how numbers are calculated and what to be careful about.</li>
       <li><a href="sources.html">Sources</a>: where each indicator comes from and under what terms.</li>
       <li><a href="about.html">About</a>: the author, how to cite, how to report an error.</li>

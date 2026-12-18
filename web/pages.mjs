@@ -1,6 +1,6 @@
 // Страницы Home и Sources: всё о показателях берётся из data/indicators.json.
-import { element, externalLink } from "./dom.mjs";
-import { groupIndicators, groupSources } from "./logic.mjs";
+import { element, externalLink, foldedName } from "./dom.mjs";
+import { groupIndicators, groupSources, sourceAnchor } from "./logic.mjs";
 
 function showBlocks(indicators) {
   const blocks = [...groupIndicators(indicators, "")];
@@ -34,7 +34,10 @@ function showSources(indicators) {
     const list = element("ul");
     list.append(...group.indicators.map((item) => {
       const line = element("li");
-      line.append(!single && item.url ? externalLink(item.name, item.url) : item.name);
+      line.id = sourceAnchor(item.code);
+      line.append(foldedName(item.name, !single && item.url ? item.url : null));
+      if (item.subblock) line.append(element("span", ` [${item.block}: ${item.subblock}]`, "note"));
+      if (item.frequency) line.append(element("span", ` (${item.frequency})`, "note"));
       return line;
     }));
     cell(list);
@@ -47,7 +50,19 @@ async function start() {
   if (!response.ok) throw new Error(`data/indicators.json: ${response.status}`);
   const indicators = await response.json();
   if (document.getElementById("blocks")) showBlocks(indicators);
-  if (document.getElementById("sources")) showSources(indicators);
+  if (document.getElementById("sources")) {
+    showSources(indicators);
+    showTarget();
+  }
+}
+
+// Таблица строится после загрузки страницы, поэтому к якорю из адреса (sources.html#ind-КОД) переходим сами.
+function showTarget() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  const target = id ? document.getElementById(id) : null;
+  if (!target) return;
+  target.classList.add("target");
+  target.scrollIntoView({ block: "center" });
 }
 
 start().catch((error) => {

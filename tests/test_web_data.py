@@ -12,12 +12,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from author_corrections import (KNOWN_SOURCE_ERRORS, SCALE, SWIID_FILE, SWIID_FILL_COUNTRIES)  # noqa: E402
+from author_corrections import (KNOWN_SOURCE_ERRORS, SCALE, SENTINEL_VALUES, SWIID_FILE, SWIID_FILL_COUNTRIES)  # noqa: E402
 from author_data import (AUTHOR_FILE, AUTHOR_SERIES, TRACKING_FILE, apply_corrections,  # noqa: E402
                          author_catalog_rows, read_author_series)
 from build_web_data import build, correct_series  # noqa: E402
 from compare_wb import compare, table_values  # noqa: E402
-from wb_config import COUNTRIES, OUT, SERIES, SNAPSHOT, WB_KNOWN_ERRORS, catalog_rows  # noqa: E402
+from data2_series import SPECS, WB_LICENCE  # noqa: E402
+from wb_config import CATALOG as ROOT_CATALOG, COUNTRIES, OUT, SERIES, SNAPSHOT, WB_KNOWN_ERRORS, catalog_rows  # noqa: E402
 
 # Формулировки, сверенные с условиями использования источников (декабрь 2026).
 ESS_LICENCE = "CC BY-NC-SA 4.0 (ESS data); derived series are shared under the same licence"
@@ -27,13 +28,16 @@ ICTWSS_LICENCE = "free access; attribution required"
 CWEP_CITATION = ("Scruggs, L. A., & Ramalho Tafoya, G. (2022). Fifty years of welfare state generosity. "
                  "Social Policy & Administration, 56(5), 791–807. Data: Comparative Welfare Entitlements Project "
                  '(CWEP), file "CWEP Global 2022"')
-CHECKED = {ESS_LICENCE, UIS_LICENCE, OECD_LICENCE, ICTWSS_LICENCE}
+CHECKED = {ESS_LICENCE, UIS_LICENCE, OECD_LICENCE, ICTWSS_LICENCE, WB_LICENCE}
 
 
 def licence_ok(text):
-    return text in CHECKED or "attribution required" in text
+    # edu-1: формулировки из метаданных рядов файла автора («CC BY 4.0 (World Bank series metadata…)») и «not stated».
+    return (text in CHECKED or "attribution required" in text or text == "not stated"
+            or text.startswith("CC BY 4.0 (World Bank series metadata"))
 
 
+BATCH8 = [spec["code"] for spec in SPECS]  # ветка data-2: 52 показателя восьми блоков
 CODE = "SP.POP.TOTL"
 BATCH1 = ["gini_disp", "gini_mkt", "rel_red", "Pub_SocExP_Total", "Pub_SocExP_Cash"]
 BATCH2 = ["gov_party", "Coord", "Level", "tu_dens", "barg", "coordination_index_LCT",
@@ -44,6 +48,24 @@ BATCH3 = ["exp_ter_UIS", "ExpShare_5-8_gov", "voc_perc", "sch_types", "age_sel",
 FROM_TRACKING = ["sch_types", "age_sel"]  # читаются из tracking_t_all.xlsx, остальное — из welfare_df.csv
 BATCH4 = ["pubaid_merged", "pubaid_merged_ps_pc", "r_grant_new", "r_loan_new", "Gov_grants_share", "Loan_share",
           "Grant_amount", "Loan_amount", "Tuit_pub_bach"]
+# Шестая порция (edu-1): 34 показателя образования. Список повторён намеренно (как и остальные порции).
+BATCH6 = ["ExpGDP_Prim-Ter_total", "ExpGDP_5-8_total", "ExpGDP_1-4_Gov", "ExpGDP_1to8_Gov", "ExpGDP_5-8_Pr",
+          "ExpGDP_1to8_Pr", "Exp_1-4_gov_share", "Exp_5-8_gov_share", "exp_5-8_GDP_ps", "Exp_perst_1-8_pub",
+          "attain_25-64_TE", "attain_25-64_belowUS", "attain_25-64_USPS", "relearn_25-64_5-8", "relearn_25-64_belowUS",
+          "SE.TER.ENRR", "SE.TER.CMPL.ZS", "SE.SCH.LIFE", "UIS.EA.MEAN.1T6.AG25T99", "SE.TER.PRIV.ZS", "SE.COM.DURS",
+          "UIS.YEARS.FC.FREE.1T3", "SE.PRM.AGES", "LO.PISA.MAT", "LO.PISA.REA", "LO.PISA.SCI", "LO.PIAAC.LIT",
+          "LO.PIAAC.NUM", "OECD.TSAL.3.E15", "SE.PRM.ENRL.TC.ZS", "SL.UEM.NEET.ZS", "SE.XPD.TOTL.GB.ZS", "SE.PRE.ENRR",
+          "Odds_all"]
+# Названия локальных папок не должны попасть в публичные данные (записаны кодами символов, чтобы не повторять их в тексте).
+PRIVATE_MARKERS = ("\u041e\u0431\u0440\u0430\u0437\u043e\u0432\u0430\u043d\u0438\u0435", "data" + "/raw", "PISA" + "_system")
+# Седьмая порция (edu-2): показатели уровня системы из таблиц PISA 2022.
+BATCH7 = ["PISA22.SES.STRENGTH.MAT", "PISA22.LOWPERF.MAT", "PISA22.BETWEEN.MAT", "PISA22.VOCATIONAL", "PISA22.ABILITY.GROUP",
+          "PISA22.STR"]
+# 12 рядов edu-1 переведены с welfare_df.csv (где часть значений округлена) на исходные таблицы автора (edu-2).
+FROM_SOURCE_TABLES = ["ExpGDP_Prim-Ter_total", "ExpGDP_1-4_Gov", "ExpGDP_1to8_Gov", "Exp_1-4_gov_share", "Exp_5-8_gov_share",
+                      "Exp_perst_1-8_pub", "SE.TER.CMPL.ZS", "SE.SCH.LIFE", "UIS.EA.MEAN.1T6.AG25T99", "LO.PIAAC.LIT",
+                      "LO.PIAAC.NUM", "Odds_all"]
+RARE = {"LO.PISA.MAT", "LO.PISA.REA", "LO.PISA.SCI", "LO.PIAAC.LIT", "LO.PIAAC.NUM", "Odds_all"}  # с пометкой о редких наблюдениях
 BATCH5 = ["RR", "UE_COV", "SK_RR_S100", "SP_RR_S100", "TOT_GEN", "UE_GEN", "SK_GEN", "P_GEN", "PENCOV", "uz2inds",
           "TAX_S100"]
 CWEP = [c for c in BATCH5 if c not in ("RR", "uz2inds")]
@@ -67,7 +89,8 @@ def fake_snapshot():
 # Ряды, переведённые из долей в проценты (решения автора 9 и 10 декабря 2026). Список повторён здесь намеренно:
 # если конфигурация сборки изменится, тест это заметит.
 PERCENT = {"Pub_SocExP_Total", "barg", "ter_attain_25_34", "ter_attain_35_44", "pubaid_merged_ps_pc", "RR", "UE_COV",
-           "SK_RR_S100", "SP_RR_S100", "PENCOV", "uz2inds", "TAX_S100"}
+           "SK_RR_S100", "SP_RR_S100", "PENCOV", "uz2inds", "TAX_S100", "exp_5-8_GDP_ps",
+           "az2inds", "px2indst", "SK_COV", "WID_top1", "WID_bot50"}
 
 
 def expected_value(code, text):
@@ -114,7 +137,7 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(set(catalog_rows()), set(SERIES))
 
     def test_44_author_series_all_in_catalog(self):
-        self.assertEqual(list(AUTHOR_SERIES), BATCH1 + BATCH2 + BATCH3 + BATCH4 + BATCH5)
+        self.assertEqual(list(AUTHOR_SERIES), BATCH1 + BATCH2 + BATCH3 + BATCH4 + BATCH5 + BATCH6 + BATCH7 + BATCH8)
         self.assertEqual(set(author_catalog_rows()), set(AUTHOR_SERIES))
         self.assertFalse(set(AUTHOR_SERIES) & set(SERIES))
         for cfg in AUTHOR_SERIES.values():
@@ -220,6 +243,9 @@ class PlaceholderZeroTest(unittest.TestCase):
         "UE_GEN": {"KOR": [2020]},
         "SP_RR_S100": {"SWE": [2020]},
         "he_odds_18-22": {"HRV": [1994], "POL": [1994, 1995]},
+        "px2indst": {"EST": [2000, 2001]},
+        "Tenure_av": {"GBR": [2016, 2017, 2018, 2019, 2020, 2021, 2022]},
+        "NY.GDP.MKTP.KD.ZG": {"GRC": [1990]},
     }
 
     def test_the_lists_are_exactly_the_decided_cases(self):
@@ -910,7 +936,7 @@ class RealBatch5Test(unittest.TestCase):
         needed = {"block", "code", "name", "unit", "type", "source", "source_version", "license", "definition",
                   "definition_note", "unit_verified", "unit_note", "year_min", "year_max", "countries", "coverage",
                   "source_file", "source_file_sha256", "original_source_files"}
-        self.assertEqual(len(self.items), 60)
+        self.assertEqual(len(self.items), 60 + len(BATCH6) + len(BATCH7) + len(BATCH8))
         for code in BATCH5:
             item, built = self.items[code], self.cells(code)
             self.assertLessEqual(needed, set(item), code)
@@ -990,10 +1016,10 @@ class LicenceNotesTest(unittest.TestCase):
         return {c for c, i in self.items.items() if i.get(field) == value}
 
     def test_checked_groups(self):
-        self.assertEqual(self.codes("license", ESS_LICENCE), {"he_cohort_25_34", "he_odds_18-22"})
+        self.assertEqual(self.codes("license", ESS_LICENCE), {"he_cohort_25_34", "he_odds_18-22", "Odds_all"})
         self.assertEqual(self.codes("license", UIS_LICENCE), {"exp_ter_UIS"})
-        self.assertEqual(len(self.codes("license", OECD_LICENCE)), 15)
-        self.assertEqual(self.codes("license", ICTWSS_LICENCE), {"Coord", "Level"})
+        self.assertEqual(len(self.codes("license", OECD_LICENCE)), 15 + 21 + 6 + 3)  # 21 — из порции edu-1, 6 — из edu-2, 3 — из data-2
+        self.assertEqual(self.codes("license", ICTWSS_LICENCE), {"Coord", "Level", "Central"})
         for code, item in self.items.items():
             self.assertNotIn("not verified for this dataset", item["license"], code)
             if item["license"] in CHECKED:
@@ -1008,13 +1034,329 @@ class LicenceNotesTest(unittest.TestCase):
             self.assertEqual(self.items[code]["source_organization"],
                              "OECD/AIAS ICTWSS database (Visser, University of Amsterdam, AIAS)")
         cwep = [i for i in self.items.values() if i["source"] == "CWEP"]
-        self.assertEqual(len(cwep), 9)
+        self.assertEqual(len(cwep), 10)
         for item in cwep:
             self.assertEqual(item["source_organization"], CWEP_CITATION)
             self.assertNotIn("2017-09", item["source_organization"])
             # Имя файла в цитате — то же, что у файла автора.
             self.assertTrue(item["original_source_files"][0].endswith("CWEP Global 2022.xlsx"))
             self.assertEqual(item["license"], "attribution required (CWEP terms; not established)")
+
+
+@unittest.skipUnless(AUTHOR_FILE.exists() and (OUT / "indicators.json").exists(), "нет файлов автора или web/data")
+class EducationBatchTest(unittest.TestCase):
+    """Порция edu-1: 34 показателя образования. Все значения сверяются с исходными таблицами автора."""
+
+    # Нули источника (не округление): у Греции 1995 в таблице расходов стоит 0.0; у Албании 2003 и Люксембурга 2015 — 0
+    # частных студентов в выгрузке ЮНЕСКО.
+    ZEROS = {("ExpGDP_5-8_Pr", "GRC", "1995"), ("SE.TER.PRIV.ZS", "ALB", "2003"), ("SE.TER.PRIV.ZS", "LUX", "2015")}
+
+    @classmethod
+    def setUpClass(cls):
+        from author_data import read_all
+        cls.items = {i["code"]: i for i in json.loads((OUT / "indicators.json").read_text("utf-8"))}
+        cls.source = read_all(BATCH6)
+        cls.built = {code: json.loads((OUT / "values" / f"{code}.json").read_text("utf-8")) for code in BATCH6}
+
+    def test_every_indicator_has_definition_unit_source_licence(self):
+        for code in BATCH6:
+            item = self.items[code]
+            self.assertEqual(item["block"], "Education", code)
+            for field in ("definition", "unit", "source", "source_organization", "license", "source_version"):
+                self.assertTrue(str(item[field]).strip(), (code, field))
+            self.assertNotIn("original_source_files", item, code)  # имена исходных файлов в публичные данные не идут
+            for marker in PRIVATE_MARKERS:
+                self.assertNotIn(marker, json.dumps(item, ensure_ascii=False), code)
+
+    def test_values_equal_the_source_and_zeros_are_only_the_known_ones(self):
+        zeros = set()
+        for code in BATCH6:
+            factor = 100 if code in PERCENT else 1
+            expected = {(i, y): (round(v * 100, 10) if factor == 100 else v) for i, d in self.source[code].items() for y, v in d.items()}
+            cells = {(i, y): v for i, d in self.built[code].items() for y, v in d.items()}
+            self.assertEqual(cells, expected, code)  # пропуск остался пропуском, ничего лишнего
+            zeros |= {(code, i, y) for (i, y), v in cells.items() if v == 0}
+        self.assertEqual(zeros, self.ZEROS)  # нули — только в источнике, и они перечислены
+
+    def test_counts_match_the_values(self):
+        for code in BATCH6:
+            by_country = self.built[code]
+            years = sorted(int(y) for d in by_country.values() for y in d)
+            item = self.items[code]
+            in_period = {iso3 for iso3, d in by_country.items() if any(2000 <= int(y) <= 2023 for y in d)}
+            self.assertEqual(item["countries"], len(in_period), code)  # «countries» считается за 2000–2023
+            self.assertGreaterEqual(len(by_country), 20, code)
+            self.assertEqual((item["year_min"], item["year_max"]), (years[0], years[-1]), code)
+            self.assertTrue(set(by_country) <= set(COUNTRIES.values()), code)
+
+    def test_frequency_note_only_for_rare_observations(self):
+        for code in BATCH6:
+            note = self.items[code].get("observation_frequency")
+            if code in RARE:
+                self.assertIn("bservation", note or "", code)
+            else:
+                self.assertIsNone(note, code)
+        for code, item in self.items.items():
+            if code not in BATCH6 and code not in BATCH7 and code not in BATCH8:
+                self.assertNotIn("observation_frequency", item, code)
+        for code in ("LO.PISA.MAT", "LO.PISA.REA", "LO.PISA.SCI"):
+            self.assertIn("2000-2022 (no round in 2021)", self.items[code]["observation_frequency"])
+
+    def test_series_from_source_tables_keep_full_precision(self):
+        # Odds_all, PIAAC и расходы больше не берутся из округлённой сводной таблицы
+        for code in FROM_SOURCE_TABLES:
+            cells = [v for d in self.built[code].values() for v in d.values()]
+            self.assertTrue(any(abs(v * 100 - round(v * 100)) > 1e-6 for v in cells), code)
+        self.assertIn("full precision", self.items["Odds_all"]["definition_note"])
+        self.assertNotIn("rounded to 2 decimals", json.dumps([self.items[c] for c in BATCH6], ensure_ascii=False))
+        self.assertEqual(self.items["Odds_all"]["source"], "European Social Survey (ESS), author's calculation")
+        self.assertEqual(self.items["Exp_perst_1-8_pub"]["unit"], "equivalent USD converted using PPPs for GDP")
+        self.assertIn("the currency is not stated in the author's file", self.items["Exp_perst_1-8_pub"]["unit_note"])
+
+    def test_south_africa_cells_from_welfare_table(self):
+        # решение автора (edu-4): ЮАР в двух рядах расходов — из welfare_df там, где в исходной таблице пусто
+        from author_data import WELFARE_FILLED, read_all
+        read_all(["ExpGDP_1-4_Gov", "ExpGDP_1to8_Gov"])
+        self.assertEqual(WELFARE_FILLED["ExpGDP_1-4_Gov"], [("ZAF", y) for y in range(2017, 2022)])  # 2016 = 4051.94 — пропуск
+        self.assertEqual(WELFARE_FILLED["ExpGDP_1to8_Gov"], [("ZAF", y) for y in (2012, 2017, 2018, 2019, 2020, 2021)])
+        for code, cells in WELFARE_FILLED.items():
+            for iso3, year in cells:
+                self.assertIn(str(year), self.built[code][iso3], code)
+
+    def test_share_of_gdp_series_stay_within_0_100(self):
+        # доля ВВП не может выйти за 0-100 %; исключений нет (ЮАР 2016 = 4051.94 из welfare_df поставлена в пропуск)
+        EXCEPTIONS = {}
+        checked = 0
+        for code in BATCH6:
+            if self.items[code]["unit"] != "% of GDP":
+                continue
+            checked += 1
+            for iso3, by_year in self.built[code].items():
+                for year, value in by_year.items():
+                    if (code, iso3, year) not in EXCEPTIONS:
+                        self.assertTrue(0 <= value <= 100, f"{code} {iso3} {year}: {value}")
+        self.assertGreaterEqual(checked, 6)
+        self.assertNotIn("2016", self.built["ExpGDP_1-4_Gov"]["ZAF"])
+
+    def test_neet_comes_from_world_bank_table(self):
+        self.assertEqual(AUTHOR_SERIES["SL.UEM.NEET.ZS"]["from_table"], "edd")
+        self.assertEqual(self.built["SL.UEM.NEET.ZS"]["NGA"]["2011"], 1.22399997711182)
+        self.assertIn("chosen by the author", self.items["SL.UEM.NEET.ZS"]["definition_note"])
+        # 2020-2023 — по-ячеечно из welfare_df, раньше 2020 в таблице банка нет; Китая в этих годах в welfare_df нет
+        neet = self.built["SL.UEM.NEET.ZS"]
+        late = {(iso3, y): v for iso3, d in neet.items() for y, v in d.items() if int(y) >= 2020}
+        self.assertEqual(len(late), 163)
+        with open(AUTHOR_FILE, encoding="utf-8-sig", newline="") as fh:
+            welfare = {(r["Country"], r["Year"]): r["SL.UEM.NEET.ZS"] for r in csv.DictReader(fh) if r["Year"] >= "2020"}
+        for (iso3, y), v in late.items():
+            self.assertTrue(any(abs(float(raw) - v) < 1e-9 for (c, yy), raw in welfare.items() if yy == y and raw.strip()), (iso3, y))
+        self.assertNotIn("CHN", neet)
+        self.assertEqual(max(int(y) for d in neet.values() for y in d), 2023)
+        item = self.items["SL.UEM.NEET.ZS"]
+        self.assertEqual((item["year_max"], item["countries"]), (2023, 69))
+        self.assertIn("Values for 2020-2023 come from the author's compiled table; earlier years from the World Bank extract.", item["source_version"])
+        self.assertNotRegex(item["source_version"] + item["definition_note"], r"(?i)unreliable|not reliable|doubt")
+
+    def test_percent_conversion_is_documented(self):
+        self.assertEqual(self.items["exp_5-8_GDP_ps"]["value_transform"], "converted from fraction ×100")
+        self.assertLessEqual(max(v for d in self.built["exp_5-8_GDP_ps"].values() for v in d.values()), 100)
+
+
+class Pisa2022Test(unittest.TestCase):
+    """Ветка edu-2: значения PISA 2022 из таблиц автора (3 ряда средних баллов дополнены, 6 рядов системы добавлены)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from author_data import AUTHOR_SERIES, read_tracking, read_pisa22_key, TABLES, TABLE_ALIASES
+        cls.AUTHOR_SERIES, cls.read_pisa22 = AUTHOR_SERIES, staticmethod(lambda key, _countries=None: read_pisa22_key(key))
+        cls.items = {i["code"]: i for i in json.loads((OUT / "indicators.json").read_text("utf-8"))}
+        cls.built = {code: json.loads((OUT / "values" / f"{code}.json").read_text("utf-8"))
+                     for code in BATCH7 + ["LO.PISA.MAT", "LO.PISA.REA", "LO.PISA.SCI"]}
+        path, sheet, _ = TABLES["edd"]
+        cls.old = read_tracking(path, ["LO.PISA.MAT", "LO.PISA.REA", "LO.PISA.SCI"], sheet, aliases=TABLE_ALIASES, merge=True)[0]
+
+    def test_mean_scores_keep_old_years_and_add_2022(self):
+        for code, key in (("LO.PISA.MAT", "mean_mat"), ("LO.PISA.REA", "mean_rea"), ("LO.PISA.SCI", "mean_sci")):
+            new = self.read_pisa22(key, COUNTRIES)
+            self.assertGreaterEqual(len(new), 50, code)
+            for iso3, years in self.old[code].items():
+                for year, value in years.items():
+                    self.assertEqual(self.built[code][iso3][year], value, (code, iso3, year))  # прежние годы не изменились
+            for iso3, years in new.items():
+                self.assertEqual(self.built[code][iso3]["2022"], years["2022"], (code, iso3))
+            self.assertNotIn("2022", {y for d in self.old[code].values() for y in d})  # в основной таблице 2022 не было
+            self.assertEqual(self.items[code]["year_max"], 2022)
+            self.assertEqual(self.items[code]["source"], "OECD PISA; 2022 from the author's table")
+
+    def test_new_series_are_single_wave_2022(self):
+        for code in BATCH7:
+            item, by_country = self.items[code], self.built[code]
+            self.assertEqual((item["year_min"], item["year_max"]), (2022, 2022), code)
+            self.assertEqual(item["observation_frequency"], "single wave (2022)", code)
+            self.assertGreaterEqual(len(by_country), 50, code)
+            self.assertEqual(item["countries"], len(by_country), code)
+            self.assertTrue(set(by_country) <= set(COUNTRIES.values()), code)
+            expected = self.read_pisa22(self.AUTHOR_SERIES[code]["from_pisa22"], COUNTRIES)
+            self.assertEqual({i: d["2022"] for i, d in by_country.items()}, {i: d["2022"] for i, d in expected.items()}, code)
+            for field in ("definition", "unit", "source", "source_organization", "license", "source_version"):
+                self.assertTrue(str(item[field]).strip(), (code, field))
+            for marker in PRIVATE_MARKERS:
+                self.assertNotIn(marker, json.dumps(item, ensure_ascii=False), code)
+
+    def test_value_ranges_follow_the_units(self):
+        for code in ("PISA22.SES.STRENGTH.MAT", "PISA22.LOWPERF.MAT", "PISA22.VOCATIONAL", "PISA22.ABILITY.GROUP"):
+            values = [d["2022"] for d in self.built[code].values()]
+            self.assertTrue(all(0 <= v <= 100 for v in values), code)
+        # ability grouping = сумма двух колонок; в сумме с «нет группировки» было бы 100
+        self.assertTrue(all(0 < d["2022"] < 100 for d in self.built["PISA22.ABILITY.GROUP"].values()))
+
+    def test_country_names_are_mapped(self):
+        # в таблицах PISA: Korea, Türkiye, Viet Nam — в наборе 72: South Korea, Turkey, Vietnam
+        for code in ("PISA22.LOWPERF.MAT", "PISA22.STR"):
+            self.assertTrue({"KOR", "TUR", "VNM"} <= set(self.built[code]), code)
+
+
+class SubblockTest(unittest.TestCase):
+    """Подрубрики второго уровня: только у блока Education, каталог и indicators.json совпадают."""
+    ALLOWED = {"Expenditure on education", "Attainment and earnings", "Enrolment and years of schooling", "PISA and adult skills",
+               "System characteristics", "Odds and inequality", "Other education"}
+
+    def test_education_has_subblocks_and_others_do_not(self):
+        items = json.loads((OUT / "indicators.json").read_text(encoding="utf-8"))
+        with open(ROOT_CATALOG, encoding="utf-8-sig", newline="") as fh:
+            catalog = {row["code"]: row for row in csv.DictReader(fh)}
+        for item in items:
+            sub = item.get("subblock", "")
+            self.assertEqual(sub, catalog[item["code"]]["subblock"], item["code"])
+            if item["block"] == "Education":
+                self.assertIn(sub, self.ALLOWED, item["code"])
+            else:
+                self.assertEqual(sub, "", item["code"])
+        used = {item["subblock"] for item in items if item["block"] == "Education"}
+        self.assertEqual(used, self.ALLOWED)
+
+    def test_doubtful_go_to_other_education_and_are_recorded(self):
+        recheck = (OUT.parents[1] / "docs" / "DATA_RECHECK.md")
+        if not recheck.exists():  # файл локальный и в публичный репозиторий не попадает
+            self.skipTest("docs/DATA_RECHECK.md отсутствует")
+        self.assertIn("Other education", recheck.read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(AUTHOR_FILE.exists() and (OUT / "indicators.json").exists(), "нет файлов автора или web/data")
+class Data2Test(unittest.TestCase):
+    """Ветка data-2: 52 показателя восьми блоков (кроме Education и Student support and tuition)."""
+
+    BLOCKS = {"Health": 8, "Inequality and poverty": 6, "Social protection": 9, "Labour market and wages": 6,
+              "Politics and institutions": 8, "Public finance and taxes": 7, "Economy and population": 8}
+    PUBLIC_FIELDS = {"block", "code", "name", "unit", "type", "source", "source_organization", "source_url", "source_version",
+                     "license", "license_verified", "definition", "definition_note", "unit_verified", "unit_note", "year_min",
+                     "year_max", "coverage", "coverage_period", "countries", "downloaded", "origin", "source_file",
+                     "source_file_sha256", "valid_range"}
+    FIXED_ZEROS = {"px2indst", "Tenure_av", "NY.GDP.MKTP.KD.ZG"}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.items = {i["code"]: i for i in json.loads((OUT / "indicators.json").read_text(encoding="utf-8"))}
+        cls.specs = {s["code"]: s for s in SPECS}
+
+    def values(self, code):
+        return json.loads((OUT / "values" / f"{code}.json").read_text(encoding="utf-8"))
+
+    def test_counts_per_block(self):
+        self.assertEqual(len(BATCH8), 52)
+        for block, n in self.BLOCKS.items():
+            self.assertEqual(sum(1 for c in BATCH8 if self.items[c]["block"] == block), n, block)
+        self.assertEqual({self.items[c]["block"] for c in BATCH8}, set(self.BLOCKS))
+        self.assertEqual(len(self.items), 152)
+
+    def test_required_fields_and_licences(self):
+        for code in BATCH8:
+            item = self.items[code]
+            self.assertLessEqual({"definition", "unit", "source", "license", "type", "valid_range", "source_file",
+                                  "source_file_sha256"}, set(item), code)
+            self.assertTrue(item["definition"] and item["unit"] and item["source_organization"], code)
+            self.assertTrue(licence_ok(item["license"]), code)
+            self.assertIs(item["license_verified"], item["license"] in CHECKED, code)
+            self.assertIn(item["type"], {"relative", "level", "index", "ordinal"}, code)
+            self.assertEqual(item["origin"], "author_file", code)
+            self.assertNotIn("note", item, code)  # предупреждений и замечаний нет
+        for code in BATCH8:
+            if self.items[code]["source"].startswith("World Bank"):
+                self.assertEqual(self.items[code]["license"], WB_LICENCE, code)
+
+    def test_only_the_decided_zero_cases_are_corrected(self):
+        with_errors = {c for c in BATCH8 if "known_source_errors" in self.items[c]}
+        self.assertEqual(with_errors, self.FIXED_ZEROS)
+        for code in with_errors:
+            self.assertEqual(all(x["original"] == 0 for x in self.items[code]["known_source_errors"]["values_set_to_gap"]), True)
+
+    def test_coverage_rule_25_countries_15_years(self):
+        for code in BATCH8:
+            by_country = self.values(code)
+            years = {y for by_year in by_country.values() for y in by_year}
+            self.assertGreaterEqual(len(by_country), 25, code)
+            self.assertGreaterEqual(len(years), 15, code)
+            self.assertEqual(self.items[code]["year_min"], min(map(int, years)), code)
+            self.assertEqual(self.items[code]["year_max"], max(map(int, years)), code)
+
+    def test_values_inside_valid_range_and_no_gap_filled_with_zero(self):
+        for code in BATCH8:
+            low, high = self.items[code]["valid_range"]
+            cells = [(c, y, v) for c, by_year in self.values(code).items() for y, v in by_year.items()]
+            self.assertTrue(cells, code)
+            for c, y, v in cells:
+                self.assertIsNotNone(v, (code, c, y))
+                self.assertTrue(low - 1e-9 <= v <= high + 1e-9, (code, c, y, v))
+
+    def test_zeros_are_only_where_the_source_has_zero(self):
+        from author_data import read_all
+        everything = read_all(BATCH8)  # один раз: чтение больших таблиц долгое
+        for code in BATCH8:
+            raw = everything[code]
+            source_zeros = {(c, y) for c, by_year in raw.items() for y, v in by_year.items() if v == 0}
+            built_zeros = {(c, y) for c, by_year in self.values(code).items() for y, v in by_year.items() if v == 0}
+            fixed = {(c, str(y)) for c, years in KNOWN_SOURCE_ERRORS.get(code, {}).items() for y in years}
+            self.assertEqual(built_zeros, source_zeros - fixed, code)
+            sentinel = {(c, y) for c, by_year in raw.items() for y, v in by_year.items() if v in SENTINEL_VALUES.get(code, ())}
+            built_zeros_expected = source_zeros - fixed
+            nonempty = sum(len(by_year) for by_year in raw.values()) - len(fixed) - len(sentinel)
+            self.assertEqual(sum(len(by_year) for by_year in self.values(code).values()), nonempty, code)  # ничего не добавлено и не потеряно
+
+    def test_unlimited_duration_is_not_shown_as_a_number(self):
+        raw = __import__("author_data").read_all(["uduratio"])["uduratio"]
+        coded = [(c, y) for c, by_year in raw.items() for y, v in by_year.items() if v == 1820]
+        self.assertEqual(len(coded), 72)
+        self.assertEqual({c for c, _ in coded}, {"AUS", "BEL", "NZL"})
+        built = self.values("uduratio")
+        values = [v for by_year in built.values() for v in by_year.values()]
+        self.assertNotIn(1820, values)
+        self.assertFalse({"AUS", "BEL", "NZL"} & set(built))
+        self.assertEqual(sum(len(by_year) for by_year in built.values()), 875 - 72)
+        item = self.items["uduratio"]
+        self.assertEqual(item["valid_range"], [0, 300])
+        self.assertLessEqual(max(values), 300)
+        self.assertGreater(max(values), 300 * 0.5)  # граница согласована с данными (максимум 260)
+        self.assertIn("Unlimited duration (coded 1820 weeks in the source) is not shown.", item["definition_note"])
+        self.assertEqual(item["sentinel_values_set_to_gap"]["cells"], 72)
+
+    def test_converted_shares_are_percent(self):
+        for code in ("az2inds", "px2indst", "SK_COV", "WID_top1", "WID_bot50"):
+            self.assertIn(code, SCALE)
+            self.assertEqual(self.items[code]["value_transform"], "converted from fraction ×100")
+        self.assertTrue(all(5 <= v <= 45 for by_year in self.values("WID_bot50").values() for v in by_year.values()))
+
+    def test_sied_codes_that_differ_from_iso(self):
+        for code in ("uduratio", "az2inds"):
+            self.assertLessEqual({"GRC", "IRL", "PRT"}, set(self.values(code)), code)
+
+    def test_student_support_block_not_extended(self):
+        self.assertEqual(sum(1 for i in self.items.values() if i["block"] == "Student support and tuition"), 9)
+        self.assertEqual(sum(1 for i in self.items.values() if i["block"] == "Education"), 51)
+
+    def test_no_duplicates_in_selectors(self):
+        names = [i["name"] for i in self.items.values()]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertEqual(len(self.items), len(json.loads((OUT / "indicators.json").read_text(encoding="utf-8"))))
 
 
 if __name__ == "__main__":

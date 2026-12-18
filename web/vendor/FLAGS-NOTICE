@@ -1,0 +1,7 @@
+Flag icons (flag-icons) 7.9.0
+Copyright (c) 2013 Panayiotis Lipiridis
+Released under the MIT License, see FLAGS-LICENSE.
+Source: https://github.com/lipis/flag-icons
+
+web/vendor/flags contains only the 4x3 SVG flags of the 72 countries used by this site,
+taken from the package without changes.

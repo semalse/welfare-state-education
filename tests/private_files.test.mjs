@@ -24,6 +24,11 @@ const PRIVATE_FILES = [
   "scripts/build_extra_names.py",
   "scripts/build_key_indicators.py",
   "scripts/check_author_data.py",
+  // Снятая страница Analyses: файлы лежат только в docs/_local и scripts/_local
+  "docs/ANALYSIS_CANDIDATES.md",
+  "scripts/build_analyses.mjs",
+  "tests/analyses.test.mjs",
+  "tests/analyses_reference.py",
 ];
 
 // Без учёта регистра: Windows не различает буквы, а Git различает.

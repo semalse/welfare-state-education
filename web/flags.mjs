@@ -1,0 +1,88 @@
+// Флаги: код ISO3 (как в data/countries.json) → файл в web/vendor/flags (набор flag-icons, лицензия MIT).
+// Файлы взяты без изменений (4x3, SVG), только флаги 72 стран сайта. Флаги показаны в списке стран и в таблицах; на концах линий графика — подписи кодом ISO3.
+
+export const FLAG_CODES = {
+  ALB: "al",
+  ARG: "ar",
+  AUS: "au",
+  AUT: "at",
+  BGD: "bd",
+  BEL: "be",
+  BIH: "ba",
+  BRA: "br",
+  BGR: "bg",
+  CAN: "ca",
+  CHL: "cl",
+  CHN: "cn",
+  COL: "co",
+  CRI: "cr",
+  HRV: "hr",
+  CYP: "cy",
+  CZE: "cz",
+  DNK: "dk",
+  EGY: "eg",
+  EST: "ee",
+  FIN: "fi",
+  FRA: "fr",
+  DEU: "de",
+  GRC: "gr",
+  HUN: "hu",
+  ISL: "is",
+  IND: "in",
+  IDN: "id",
+  IRN: "ir",
+  IRL: "ie",
+  ISR: "il",
+  ITA: "it",
+  JPN: "jp",
+  XKX: "xk",
+  LVA: "lv",
+  LTU: "lt",
+  LUX: "lu",
+  MYS: "my",
+  MLT: "mt",
+  MUS: "mu",
+  MEX: "mx",
+  MNE: "me",
+  NLD: "nl",
+  NZL: "nz",
+  NGA: "ng",
+  MKD: "mk",
+  NOR: "no",
+  OMN: "om",
+  PAK: "pk",
+  PER: "pe",
+  PHL: "ph",
+  POL: "pl",
+  PRT: "pt",
+  QAT: "qa",
+  ROU: "ro",
+  RUS: "ru",
+  SRB: "rs",
+  SVK: "sk",
+  SVN: "si",
+  ZAF: "za",
+  KOR: "kr",
+  ESP: "es",
+  SWE: "se",
+  CHE: "ch",
+  THA: "th",
+  TUR: "tr",
+  UKR: "ua",
+  ARE: "ae",
+  GBR: "gb",
+  USA: "us",
+  VEN: "ve",
+  VNM: "vn",
+};
+
+/** Путь к файлу флага относительно страницы или null, если флага для кода нет. */
+export function flagPath(iso3) {
+  const code = FLAG_CODES[iso3];
+  return code ? `vendor/flags/${code}.svg` : null;
+}
+
+/** Текстовая альтернатива картинки флага. */
+export function flagAlt(name) {
+  return `Flag of ${name}`;
+}

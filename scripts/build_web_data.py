@@ -6,13 +6,14 @@
 Один и тот же снимок и тот же файл автора всегда дают одинаковые файлы.
 """
 
+import csv
 import json
 import sys
 
-from author_corrections import (KNOWN_SOURCE_ERRORS_NOTE, SWIID_FILL_NOTE)
+from author_corrections import (KNOWN_SOURCE_ERRORS_NOTE, SENTINEL_VALUES, SWIID_FILL_NOTE)
 from author_data import AUTHOR_FILE, AUTHOR_SERIES, CHECKED_LICENCES, load_author
 from wb_config import (COUNTRIES, COVERAGE_FROM, COVERAGE_TO, OUT, SERIES, SNAPSHOT,
-                       WB_KNOWN_ERRORS, WB_KNOWN_ERRORS_NOTE, catalog_rows)
+                       WB_KNOWN_ERRORS, WB_KNOWN_ERRORS_NOTE, CATALOG, catalog_rows)
 
 
 def dump(path, data):
@@ -47,6 +48,10 @@ def describe_author(code, values, row, author):
         corrections["known_source_errors"] = {
             "note": KNOWN_SOURCE_ERRORS_NOTE[code],
             "values_set_to_gap": [{"country": c, "year": y, "original": 0} for c, y in report["to_gap"]]}
+    if report.get("sentinel"):
+        corrections["sentinel_values_set_to_gap"] = {
+            "value": SENTINEL_VALUES[code][0], "cells": len(report["sentinel"]),
+            "countries": sorted({c for c, _ in report["sentinel"]})}
     if report.get("filled"):
         corrections["filled_from_source"] = {
             "note": SWIID_FILL_NOTE,
@@ -55,7 +60,7 @@ def describe_author(code, values, row, author):
             "values_added": sum(len(y) for y in report["filled"].values())}
     # Поля второй порции: допустимый диапазон порядковой шкалы, исходные файлы, пометки индекса автора.
     extra = {key: cfg[key] for key in ("valid_range", "original_source_files", "author_index", "inputs_gap_filled",
-                                       "derived_from", "note") if key in cfg}
+                                       "derived_from", "note", "observation_frequency") if key in cfg}
     source_file, checksum = author.get("files", {}).get(code, (author["file"], author["sha256"]))
     return {
         "code": code,
@@ -119,6 +124,20 @@ def describe(code, series, values, block, downloaded):
     }
 
 
+def add_subblocks(indicators):
+    """Подрубрика второго уровня (колонка subblock в docs/catalog_key.csv): сейчас только у блока Education."""
+    with open(CATALOG, encoding="utf-8-sig", newline="") as fh:
+        sub = {row["code"]: row.get("subblock", "") for row in csv.DictReader(fh)}
+    for position, item in enumerate(indicators):
+        if sub.get(item["code"]):
+            rebuilt = {}
+            for key, value in item.items():
+                rebuilt[key] = value
+                if key == "block":
+                    rebuilt["subblock"] = sub[item["code"]]
+            indicators[position] = rebuilt
+
+
 def build(snapshot, blocks, out, author=None):
     indicators, without_values = [], {}
     for code in SERIES:
@@ -151,6 +170,7 @@ def build(snapshot, blocks, out, author=None):
         "license": snapshot["missing_license"],
         "countries_without_values": without_values,
     }
+    add_subblocks(indicators)
     dump(out / "indicators.json", indicators)
     dump(out / "countries.json",
          [{"iso3": iso3, "name": name} for name, iso3 in sorted(COUNTRIES.items())])

@@ -1,12 +1,12 @@
 # Ключевые показатели версии 1
 
-Всего 60. Заполненность — доля пар «страна — год» со значением за 2000–2023. «Стран» — стран хотя бы с одним значением с 2000 года. «До» — последний год с данными.
+Всего 100. Заполненность — доля пар «страна — год» со значением за 2000–2023. «Стран» — стран хотя бы с одним значением с 2000 года. «До» — последний год с данными.
 
 | Блок | Показателей |
 |---|---|
 | Social protection | 12 |
 | Health | 4 |
-| Education | 11 |
+| Education | 51 |
 | Student support and tuition | 9 |
 | Labour market and wages | 7 |
 | Inequality and poverty | 4 |
@@ -55,6 +55,46 @@
 | School tracking index (0-1) | `tracking_index` | 34% | 59 | 2019 |
 | Odds ratio of higher education by parental education, age 25-34 (ESS) | `he_cohort_25_34` | 24% | 37 | 2016 |
 | Odds ratio of higher education enrolment by parental education, age 18-22 (ESS) | `he_odds_18-22` | 23% | 36 | 2016 |
+| Total spending on educational institutions, primary to tertiary (% of GDP) | `ExpGDP_Prim-Ter_total` | 32% | 44 | 2020 |
+| Total spending on tertiary educational institutions (% of GDP) | `ExpGDP_5-8_total` | 33% | 44 | 2020 |
+| Government spending on educational institutions, primary to post-secondary non-tertiary (% of GDP) | `ExpGDP_1-4_Gov` | 37% | 47 | 2021 |
+| Government spending on educational institutions, primary to tertiary (% of GDP) | `ExpGDP_1to8_Gov` | 36% | 47 | 2021 |
+| Private spending on tertiary educational institutions (% of GDP) | `ExpGDP_5-8_Pr` | 32% | 43 | 2020 |
+| Private spending on educational institutions, primary to tertiary (% of GDP) | `ExpGDP_1to8_Pr` | 31% | 42 | 2020 |
+| Education spending on primary to post-secondary non-tertiary, % of total government expenditure | `Exp_1-4_gov_share` | 32% | 46 | 2020 |
+| Education spending on tertiary education, % of total government expenditure | `Exp_5-8_gov_share` | 33% | 47 | 2020 |
+| Spending per tertiary student relative to GDP per capita (%) | `exp_5-8_GDP_ps` | 30% | 44 | 2021 |
+| Spending per student in public institutions, primary to tertiary (PPP) | `Exp_perst_1-8_pub` | 24% | 44 | 2020 |
+| Population aged 25-64 with tertiary education (%) | `attain_25-64_TE` | 50% | 46 | 2022 |
+| Population aged 25-64 below upper secondary education (%) | `attain_25-64_belowUS` | 50% | 45 | 2022 |
+| Population aged 25-64 with upper secondary or post-secondary non-tertiary education (%) | `attain_25-64_USPS` | 49% | 45 | 2022 |
+| Relative earnings of tertiary-educated adults aged 25-64 (upper secondary = 100) | `relearn_25-64_5-8` | 21% | 40 | 2021 |
+| Relative earnings of adults aged 25-64 below upper secondary education (upper secondary = 100) | `relearn_25-64_belowUS` | 21% | 40 | 2021 |
+| Gross enrolment ratio, tertiary education (%) | `SE.TER.ENRR` | 64% | 69 | 2019 |
+| Gross graduation ratio from first degree programmes (tertiary) | `SE.TER.CMPL.ZS` | 47% | 66 | 2019 |
+| School life expectancy, primary to tertiary (years) | `SE.SCH.LIFE` | 60% | 68 | 2019 |
+| Mean years of schooling, population aged 25+ | `UIS.EA.MEAN.1T6.AG25T99` | 36% | 70 | 2019 |
+| Share of tertiary students in private institutions (%) | `SE.TER.PRIV.ZS` | 56% | 69 | 2019 |
+| Compulsory education, duration (years) | `SE.COM.DURS` | 81% | 71 | 2020 |
+| Years of free primary and secondary education guaranteed in law | `UIS.YEARS.FC.FREE.1T3` | 78% | 68 | 2020 |
+| Primary school starting age (years) | `SE.PRM.AGES` | 94% | 71 | 2022 |
+| PISA: mean mathematics score of 15-year-olds | `LO.PISA.MAT` | 23% | 63 | 2022 |
+| PISA: mean reading score of 15-year-olds | `LO.PISA.REA` | 23% | 63 | 2022 |
+| PISA: mean science score of 15-year-olds | `LO.PISA.SCI` | 23% | 63 | 2022 |
+| PIAAC: mean adult literacy proficiency | `LO.PIAAC.LIT` | 2% | 28 | 2015 |
+| PIAAC: mean adult numeracy proficiency | `LO.PIAAC.NUM` | 2% | 28 | 2015 |
+| Statutory teacher salary after 15 years of experience, upper secondary (USD PPP) | `OECD.TSAL.3.E15` | 34% | 47 | 2019 |
+| Pupil-teacher ratio, primary | `SE.PRM.ENRL.TC.ZS` | 38% | 50 | 2018 |
+| Youth not in education, employment or training (NEET), % of youth | `SL.UEM.NEET.ZS` | 52% | 69 | 2019 |
+| Government expenditure on education, total (% of government expenditure) | `SE.XPD.TOTL.GB.ZS` | 58% | 51 | 2023 |
+| School enrolment, pre-primary (% gross) | `SE.PRE.ENRR` | 53% | 53 | 2022 |
+| Odds ratio of higher education by parental tertiary education (whole population) | `Odds_all` | 12% | 38 | 2020 |
+| Strength of the socio-economic gradient in mathematics, PISA 2022 (% of variance explained by ESCS) | `PISA22.SES.STRENGTH.MAT` | 3% | 56 | 2022 |
+| Low performers in mathematics, PISA 2022 (% of students below Level 2) | `PISA22.LOWPERF.MAT` | 3% | 57 | 2022 |
+| Between-school variation in mathematics performance, PISA 2022 (% of the OECD total variation) | `PISA22.BETWEEN.MAT` | 3% | 56 | 2022 |
+| Students in pre-vocational or vocational programmes, PISA 2022 (%) | `PISA22.VOCATIONAL` | 3% | 56 | 2022 |
+| Students in schools with ability grouping between classes, PISA 2022 (%) | `PISA22.ABILITY.GROUP` | 3% | 56 | 2022 |
+| Student-teacher ratio in schools of 15-year-olds, PISA 2022 (principals' reports) | `PISA22.STR` | 3% | 57 | 2022 |
 
 ## Student support and tuition
 

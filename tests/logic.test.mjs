@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  CSV_COLUMNS, csvField, csvRowsCompare, csvRowsRelation, csvRowsTimeSeries, describe, statCell, statColumns, statHeader, statsFor, toCsv,
+  NAME_LIMIT, COMPARE_NAME_LIMIT, foldName, CSV_COLUMNS, csvField, csvRowsCompare, csvRowsRelation, csvRowsTimeSeries, describe, statCell, statColumns, statHeader, statsFor, toCsv,
   alignedRows, availability, averageObservations, defaultRelationYear, formatCoordinate, formatStat, isOrdinal, jointCounts,
   pearson, ranks, regression, relationCodes, relationPair, relationStats, singleObservations, spearman, MIN_COUNTRIES, MIN_YEARS, averageRows, axisLabel, commonYear, comparisonRows, defaultPeriod, defaultYear, fitYears, formatValue, groupIndicators, readState, seriesData, writeState, yearRange,
-  averageOwnObservations, formatYears, MIN_OWN_YEARS, averageStatus, defaultBaseYear, effectiveSettings, hasNegative, hideNonPositive, transformCode, transformLabel, transformStatus, transformedSeries,
+  diffStatus, METRIC_KEYS, relationCountries, relationTitle, timeTableRows, averageOwnObservations, formatYears, MIN_OWN_YEARS, averageStatus, defaultBaseYear, effectiveSettings, hasNegative, hideNonPositive, transformCode, transformLabel, transformStatus, transformedSeries,
 } from "../web/logic.mjs";
 
 test("year range includes both ends", () => {
@@ -127,11 +127,11 @@ test("average uses available years only and needs at least half of the period", 
   assert.deepEqual(averageRows(values, countries, 2000, 2002, "name").rows.map((r) => r.name), ["Austria"]); // 1 из 3 мало
 });
 
-test("address holds up to four indicators; bad and repeated codes are dropped", () => {
+test("address holds any number of indicators; bad and repeated codes are dropped", () => {
   const codes = ["A", "B", "C", "D", "E"];
   const at = (search) => readState(search, codes, []).indicators;
   assert.deepEqual(at("?indicator=B"), ["B"]); // старая ссылка
-  assert.deepEqual(at("?indicator=C,x,A,C,B,D,E"), ["C", "A", "B", "D"]);
+  assert.deepEqual(at("?indicator=C,x,A,C,B,D,E"), ["C", "A", "B", "D", "E"]); // в таблице «Сравнения» число показателей не ограничено
   assert.match(writeState({ mode: "time", indicators: ["C", "A"], countries: [], from: 1, to: 2 }), /indicator=C,A&/);
 });
 
@@ -199,10 +199,10 @@ test("spearman with ties matches a hand calculation; monotone curve gives rho = 
   assert.ok(pearson(xs, ys) < 0.99);
 });
 
-test("relationStats: the line and coefficients appear only from 30 countries", () => {
+test("relationStats: the line and coefficients appear only from 25 countries", () => {
   const line = (n) => Array.from({ length: n }, (_, i) => ({ x: i, y: 2 * i + 1 }));
   const small = relationStats(line(MIN_COUNTRIES - 1));
-  assert.deepEqual([small.n, small.enough, small.stats], [29, false, null]);
+  assert.deepEqual([small.n, small.enough, small.stats], [24, false, null]);
   const big = relationStats(line(MIN_COUNTRIES));
   assert.equal(big.enough, true);
   near(big.stats.r, 1);
@@ -210,7 +210,7 @@ test("relationStats: the line and coefficients appear only from 30 countries", (
   near(big.stats.slope, 2);
   near(big.stats.intercept, 1);
   // Нет разброса по Y: корреляция не определена и остаётся null.
-  const flat = relationStats(Array.from({ length: 30 }, (_, i) => ({ x: i, y: 7 })));
+  const flat = relationStats(Array.from({ length: MIN_COUNTRIES }, (_, i) => ({ x: i, y: 7 })));
   assert.deepEqual([flat.stats.r, flat.stats.rho, flat.stats.r2], [null, null, null]);
   near(flat.stats.slope, 0);
   assert.equal(formatStat(null), "n/a");
@@ -254,7 +254,7 @@ test("average over a period shorter than 5 years includes nobody", () => {
   assert.equal(averageObservations(v, v, countries, 2010, 2013).points.length, 0);
 });
 
-test("default year: latest with at least 30 countries, else the fullest, ties go to the later year", () => {
+test("default year: latest with at least 25 countries, else the fullest, ties go to the later year", () => {
   const countries = named(40);
   const both = (counts) => {
     // counts: год → сколько стран имеют значение
@@ -262,21 +262,49 @@ test("default year: latest with at least 30 countries, else the fullest, ties go
       Object.fromEntries(Object.entries(counts).filter(([, n]) => i < n).map(([y]) => [y, i]))]));
     return [make(), make()];
   };
-  const [x1, y1] = both({ 2018: 35, 2019: 31, 2020: 29 });
-  assert.deepEqual(defaultRelationYear(x1, y1, countries), { year: 2019, n: 31, enough: true });
-  const [x2, y2] = both({ 2018: 25, 2019: 27, 2020: 27, 2021: 10 });
-  assert.deepEqual(defaultRelationYear(x2, y2, countries), { year: 2020, n: 27, enough: false });
+  const [x1, y1] = both({ 2018: 35, 2019: 26, 2020: 24 });
+  assert.deepEqual(defaultRelationYear(x1, y1, countries), { year: 2019, n: 26, enough: true });
+  const [x2, y2] = both({ 2018: 20, 2019: 22, 2020: 22, 2021: 10 });
+  assert.deepEqual(defaultRelationYear(x2, y2, countries), { year: 2020, n: 22, enough: false });
   assert.deepEqual(defaultRelationYear({}, {}, countries), { year: null, n: 0, enough: false });
   // Нужны оба значения: X есть у 40, Y у 20 стран → в год попадают только 20.
   const onlyX = oneYear(40, () => 1);
   assert.equal(jointCounts(onlyX, oneYear(20, () => 1), countries).get(2020), 20);
 });
 
-test("exactly 30 countries is enough, 29 is not (through the real observation chain)", () => {
-  for (const [n, enough] of [[29, false], [30, true]]) {
+test("exactly 25 countries is enough, 24 is not (through the real observation chain)", () => {
+  assert.equal(MIN_COUNTRIES, 25);
+  for (const [n, enough] of [[24, false], [25, true]]) {
     const countries = named(40);
     const { points } = singleObservations(oneYear(n, (i) => i), oneYear(n, (i) => i * 2), countries, 2020);
     assert.equal(relationStats(points).enough, enough);
+  }
+});
+
+test("threshold 24 / 25 holds in both scopes (All / Selected) and for both period variants", () => {
+  const years = [2010, 2011, 2012, 2013, 2014, 2015];
+  const countries = named(40);
+  const series = (n, factor, only = years) => Object.fromEntries(countries.slice(0, n).map(({ iso3 }, i) => [iso3,
+    Object.fromEntries(only.map((year) => [year, (i + 1) * factor + year % 7]))]));
+  for (const [n, enough] of [[24, false], [25, true]]) {
+    const [vx, vy] = [series(n, 1), series(n, 3)];
+    // «All countries with data»: пул — все страны; «Selected»: пул — выбранные (здесь столько же, сколько стран с данными)
+    const chosen = new Set(countries.slice(0, n).map((c) => c.iso3));
+    for (const scope of ["all", "selected"]) {
+      const pool = relationCountries(countries, chosen, scope);
+      const single = singleObservations(vx, vy, pool, 2012).points;
+      assert.equal(single.length, n, scope);
+      assert.equal(relationStats(single).enough, enough, `single ${scope} ${n}`);
+      for (const fn of [averageObservations, averageOwnObservations]) {
+        const avg = fn(vx, vy, pool, 2010, 2015).points;
+        assert.equal(avg.length, n, `${fn.name} ${scope}`);
+        assert.equal(relationStats(avg).enough, enough, `${fn.name} ${scope} ${n}`);
+      }
+    }
+    // «Selected» с меньшим выбором: данные есть у n стран, но выбрано на одну меньше → порог не достигнут
+    const fewer = new Set([...chosen].slice(0, n - 1));
+    const poolFewer = relationCountries(countries, fewer, "selected");
+    assert.equal(relationStats(singleObservations(vx, vy, poolFewer, 2012).points).enough, n - 1 >= 25);
   }
 });
 
@@ -510,10 +538,11 @@ test("log scale: values ≤ 0 are hidden and counted; not allowed together with 
 
 test("axis labels and CSV transform codes", () => {
   assert.equal(transformLabel("index", 2005, "%"), "Index (2005 = 100)");
-  assert.equal(transformLabel("change", null, "%"), "Annual change, % (relative)");
+  assert.equal(transformLabel("change", null, "%"), "Change vs previous year, %");
+  assert.equal(transformLabel("diff", null, "% of GDP"), "Change vs previous year (% of GDP)");
   assert.equal(transformLabel("none", null, "% of GDP"), "% of GDP");
-  assert.deepEqual([["none", null], ["index", 2005], ["change", null]].map((a) => transformCode(...a)),
-    ["none", "index_base_2005", "annual_change_pct"]);
+  assert.deepEqual([["none", null], ["index", 2005], ["change", null], ["diff", null]].map((a) => transformCode(...a)),
+    ["none", "index_base_2005", "annual_change_pct", "annual_change_abs"]);
 });
 
 test("address: transform, base and scale round trip; defaults are not written", () => {
@@ -653,4 +682,198 @@ test("Spearman: values equal up to rounding share one rank", () => {
   assert.deepEqual(ranks([0.1 + 0.2 - 0.3, 0]), [1.5, 1.5]);
   assert.deepEqual(ranks([1e-12, 0, 2e-12]), [2, 1, 3]);
   assert.deepEqual(ranks([1000000.001, 1000000]), [2, 1]);
+});
+
+test("compare without an indicator in the address works: no indicator, empty list written and read back", () => {
+  const state = read("?mode=compare");
+  assert.equal(state.mode, "compare");
+  assert.equal(state.indicators, null);
+  const search = writeState({ mode: "compare", indicators: [], countries: ["DEU"], from: 2000, to: 2010, sort: "desc" });
+  assert.equal(search, "?mode=compare&indicator=&countries=DEU&sort=desc");
+  assert.equal(read(search).indicators, null);
+  assert.deepEqual(read(search).countries, ["DEU"]);
+  // неизвестный код тоже даёт пустой выбор, а не ошибку
+  assert.equal(read("?mode=compare&indicator=ZZZ").indicators, null);
+});
+
+test("time series display (chart or table) is kept in the address; the default chart is not written", () => {
+  const time = { mode: "time", indicators: ["A.1"], countries: ["DEU"], from: 2000, to: 2010, year: null, sort: null, start: null, end: null, ...PLAIN };
+  assert.equal(writeState({ ...time, view: null }), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010");
+  assert.equal(writeState({ ...time, view: "chart" }), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010");
+  assert.equal(writeState({ ...time, view: "table" }), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&view=table");
+  assert.deepEqual(read(writeState({ ...time, view: "table" })), { ...time, view: "table" });
+  assert.equal(read("?mode=time&view=chart").view, "chart");
+  // «single» и «average» — для сравнения и связи; в динамике они не нужны, а «table» не нужен им
+  assert.equal(read("?mode=time&view=average").view, null);
+  assert.equal(read("?mode=compare&view=table").view, null);
+  assert.equal(read("?mode=compare&view=average").view, "average");
+});
+
+test("time table: year rows, country columns, gaps stay null, transformed values like the chart", () => {
+  const countries = [{ iso3: "DEU" }, { iso3: "POL" }];
+  const values = { DEU: { 2000: 2, 2001: 4, 2003: 8 }, POL: { 2001: 5 } };
+  assert.deepEqual(timeTableRows(values, countries, [2000, 2001, 2002, 2003]), [[2000, 2, null], [2001, 4, 5], [2002, null, null], [2003, 8, null]]);
+  assert.deepEqual(timeTableRows(values, countries, [2000, 2001, 2002, 2003], "change"), [[2000, null, null], [2001, 100, null], [2002, null, null], [2003, null, null]]);
+  assert.deepEqual(timeTableRows(values, [], [2000]), [[2000]]);
+});
+
+// Страны с данными по обоим показателям: x от 0 до 39, y = 2x (линия точная) у первых 20, у остальных y = 100 − x (другая зависимость)
+const world = Array.from({ length: 40 }, (_, i) => ({ iso3: `C${i}`, name: `Country ${i}` }));
+const worldX = Object.fromEntries(world.map(({ iso3 }, i) => [iso3, { 2020: i }]));
+const worldY = Object.fromEntries(world.map(({ iso3 }, i) => [iso3, { 2020: i < 20 ? 2 * i : 100 - i }]));
+
+test("Relationship scope: all countries with data, or only the selected ones; the selection changes points and statistics", () => {
+  const all = relationCountries(world, new Set(["C1", "C2"]), "all");
+  assert.equal(all.length, 40);
+  const picked = new Set(world.slice(0, 35).map((c) => c.iso3));
+  const some = relationCountries(world, picked, "selected");
+  assert.equal(some.length, 35);
+  assert.deepEqual(some.map((c) => c.iso3), world.slice(0, 35).map((c) => c.iso3));
+  const statsAll = relationStats(singleObservations(worldX, worldY, all, 2020).points);
+  const statsSome = relationStats(singleObservations(worldX, worldY, some, 2020).points);
+  assert.equal(statsAll.n, 40);
+  assert.equal(statsSome.n, 35);
+  assert.ok(statsAll.enough && statsSome.enough);
+  assert.notEqual(statsAll.stats.slope, statsSome.stats.slope); // выбор меняет линию
+  assert.notEqual(statsAll.stats.r, statsSome.stats.r);
+});
+
+test("Relationship scope: fewer selected countries than the threshold give points without statistics", () => {
+  const few = relationCountries(world, new Set(["C0", "C5", "C9"]), "selected");
+  const { points, missing } = singleObservations(worldX, worldY, few, 2020);
+  assert.equal(points.length, 3);
+  assert.deepEqual(missing, []);
+  const { n, enough, stats } = relationStats(points);
+  assert.deepEqual([n, enough, stats], [3, false, null]);
+  assert.equal(relationCountries(world, new Set(), "selected").length, 0);
+  // страна без данных среди выбранных попадает в missing, а не в точки
+  const gap = singleObservations({ ...worldX, C0: {} }, worldY, few, 2020);
+  assert.deepEqual([gap.points.length, gap.missing], [2, ["Country 0"]]);
+});
+
+test("Relationship address: scope=selected is written and read back; all is the default and is not written", () => {
+  const codes = ["A.1", "B"];
+  const base = { mode: "relation", indicators: ["A.1", "B"], countries: ["DEU"], from: null, to: null, sort: null, view: null, year: null, start: null, end: null, ...PLAIN };
+  const readRel = (search) => readState(search, codes, ["DEU", "FRA"], codes);
+  assert.equal(writeState({ ...base, scope: "all" }), "?mode=relation&x=A.1&y=B&countries=DEU");
+  assert.equal(writeState({ ...base, scope: "selected" }), "?mode=relation&x=A.1&y=B&countries=DEU&scope=selected");
+  assert.deepEqual(readRel(writeState({ ...base, scope: "selected" })), { ...base, scope: "selected" });
+  assert.deepEqual(readRel(writeState(base)), base);
+  assert.equal(readRel("?mode=relation&x=A.1&y=B&scope=zzz").scope, undefined);
+  assert.equal(readState("?mode=compare&indicator=A.1&scope=selected", codes, []).scope, undefined);
+});
+
+test("Relationship title names both indicators and the year or period", () => {
+  const x = { name: "GDP per capita" };
+  const y = { name: "Life expectancy" };
+  assert.equal(relationTitle(x, y, "2019"), "Life expectancy vs GDP per capita, 2019");
+  assert.equal(relationTitle(x, y, "2012–2018, period average"), "Life expectancy vs GDP per capita, 2012–2018, period average");
+});
+
+test("change vs previous year, absolute: only neighbouring years with both values, otherwise a gap", () => {
+  const years = [2000, 2001, 2002, 2003, 2004];
+  // 2002 пропущен: разность за 2002 и 2003 не считается (нельзя перешагнуть пропуск); ноль — это значение
+  const data = transformedSeries({ 2000: 10, 2001: 12, 2003: 0, 2004: 3 }, years, "diff").data;
+  assert.deepEqual(data, [null, 2, null, null, 3]);
+  assert.deepEqual(transformedSeries({ 2000: 0, 2001: -1.5 }, [2000, 2001], "diff").data, [null, -1.5]);
+  assert.deepEqual(transformedSeries(undefined, years, "diff").data, [null, null, null, null, null]);
+  // процент по тому же ряду: нулевое предыдущее значение даёт пропуск
+  assert.deepEqual(transformedSeries({ 2000: 0, 2001: 5 }, [2000, 2001], "change").data, [null, null]);
+});
+
+test("change vs previous year is available for negative indicators in absolute form only; ordinal scales have none", () => {
+  const negative = transformStatus({ type: "index" }, { A: { 2000: -0.1 } });
+  const ok = { ok: true, reason: "" };
+  assert.equal(diffStatus({ type: "index" }).ok, true);
+  assert.equal(diffStatus({ type: "ordinal" }).ok, false);
+  const diff = diffStatus({ type: "index" });
+  assert.deepEqual(effectiveSettings("diff", "log", negative, diff), { transform: "diff", scale: "linear" });
+  assert.deepEqual(effectiveSettings("change", "linear", negative, diff), { transform: "none", scale: "linear" });
+  assert.deepEqual(effectiveSettings("diff", "log", ok, diffStatus({ type: "relative" })), { transform: "diff", scale: "linear" });
+  assert.deepEqual(effectiveSettings("diff", "linear", ok, diffStatus({ type: "ordinal" })), { transform: "none", scale: "linear" });
+});
+
+test("address: diff transform, trend, statistics view, metric and chart view round trip; defaults are not written", () => {
+  const time = { mode: "time", indicators: ["A.1"], countries: ["DEU"], from: 2000, to: 2010, year: null, sort: null, start: null, end: null, view: null };
+  const diff = { ...time, transform: "diff", base: null, scale: "linear" };
+  assert.equal(writeState(diff), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&transform=diff");
+  assert.deepEqual(read(writeState(diff)), diff);
+  assert.equal(read("?transform=diff&scale=log").scale, "linear");
+  assert.equal(writeState({ ...diff, scale: "log" }).includes("scale"), false);
+  const trend = { ...time, ...PLAIN, trend: true };
+  assert.equal(writeState(trend), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&trend=1");
+  assert.deepEqual(read(writeState(trend)), trend);
+  assert.equal(read("?mode=compare&indicator=A.1&trend=1").trend, undefined);
+  // Mean и Median — отдельные флажки, в адресе mean=1 и median=1, только в «динамике»
+  const centre = { ...time, ...PLAIN, mean: true, median: true };
+  assert.equal(writeState(centre), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&mean=1&median=1");
+  assert.deepEqual(read(writeState(centre)), centre);
+  assert.equal(writeState({ ...time, ...PLAIN, mean: true }).includes("median"), false);
+  assert.equal(read("?mode=compare&indicator=A.1&mean=1").mean, undefined);
+  const stats = { ...time, ...PLAIN, view: "stats", metric: "cagr", statview: "chart" };
+  assert.equal(writeState(stats), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&view=stats&metric=cagr&statview=chart");
+  assert.deepEqual(read(writeState(stats)), stats);
+  assert.equal(writeState({ ...stats, metric: null, statview: "table" }), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&view=stats");
+  assert.equal(read("?mode=time&view=stats&metric=zzz").metric, undefined);
+  // «+»: дополнительные колонки статистики — extra=1, только в режиме статистики
+  const extra = { ...time, ...PLAIN, view: "stats", extra: true };
+  assert.equal(writeState(extra), "?mode=time&indicator=A.1&countries=DEU&from=2000&to=2010&view=stats&extra=1");
+  assert.deepEqual(read(writeState(extra)), extra);
+  assert.equal(writeState({ ...time, ...PLAIN, extra: true }).includes("extra"), false);
+  assert.equal(read("?mode=time&extra=1").extra, undefined);
+  // метрика без режима статистики и в «связи» игнорируется
+  assert.equal(read("?mode=time&metric=mean").metric, undefined);
+  assert.equal(read("?mode=relation&x=A.1&y=B&view=stats").view, null);
+  // сравнение: статистика — вкладка form=stats (view остаётся single или average), период берётся из start и end
+  const compare = { mode: "compare", indicators: ["B"], countries: ["DEU"], from: null, to: null, year: null, sort: "desc", view: "average", form: "stats", start: 2010, end: 2020, metric: "mean", ...PLAIN };
+  const back = read(writeState(compare));
+  assert.deepEqual([back.view, back.form, back.start, back.end, back.metric], ["average", "stats", 2010, 2020, "mean"]);
+  // старый адрес view=stats открывает вкладку Statistics за период; form=bars — это Chart
+  const old = read("?mode=compare&indicator=B&view=stats&metric=cagr");
+  assert.deepEqual([old.view, old.form, old.metric], ["average", "stats", "cagr"]);
+  assert.equal(read("?mode=compare&indicator=B&form=bars").form, "chart");
+  // сортировка таблицы статистики: страна или показатель (код), направление; метрика и сортировка только на вкладке Statistics
+  const sorted = read("?mode=compare&indicator=B&form=stats&sortcol=B&sortdir=desc");
+  assert.deepEqual([sorted.sortcol, sorted.sortdir], ["B", "desc"]);
+  assert.equal(read("?mode=compare&indicator=B&form=table&sortcol=B").sortcol, undefined);
+  assert.equal(read("?mode=compare&indicator=B&form=stats&sortcol=zzz").sortcol, undefined);
+  assert.match(writeState({ ...compare, sortcol: "B", sortdir: "desc" }), /&sortcol=B&sortdir=desc/);
+  assert.ok(!writeState({ ...compare, form: "table", sortcol: "B" }).includes("sortcol"));
+  assert.match(writeState(compare), /^\?mode=compare&indicator=B&countries=DEU&sort=desc&view=average&start=2010&end=2020&metric=mean&form=stats$/);
+});
+
+test("metric keys in the address match the statistics table", async () => {
+  const { STAT_METRICS } = await import("../web/stats.mjs");
+  assert.deepEqual(METRIC_KEYS, STAT_METRICS.map((m) => m.key));
+});
+
+test("long names: first words up to the limit, the full name is kept, short names are untouched", () => {
+  assert.equal(NAME_LIMIT, 90);
+  assert.equal(COMPARE_NAME_LIMIT, 160); // в «Сравнении» сокращения почти нет
+  const short = foldName("Gini index");
+  assert.deepEqual(short, { full: "Gini index", short: "Gini index", folded: false });
+  const full = "Unemployment, total (% of total labor force) (modeled ILO estimate) for the population aged fifteen and older, by sex";
+  assert.equal(foldName("Unemployment, total (% of total labor force) (modeled ILO estimate)").folded, false); // обычное название целиком
+  const folded = foldName(full);
+  assert.equal(folded.folded, true);
+  assert.equal(folded.full, full);
+  assert.ok(folded.short.length <= NAME_LIMIT);
+  assert.ok(full.startsWith(folded.short));
+  assert.ok(!/[\s,;:(-]$/.test(folded.short));
+  assert.equal(foldName("x".repeat(120)).short, "x".repeat(90)); // без пробелов режем по лимиту
+  assert.equal(foldName("a".repeat(90)).folded, false); // ровно по лимиту — не сворачивается
+});
+
+test("Statistics sort state in the address: column and direction, only for the table of Time series", () => {
+  const codes = ["SL.UEM.TOTL.ZS"];
+  const base = { mode: "time", indicators: codes, countries: ["DEU"], from: 2000, to: 2020, view: "stats" };
+  assert.ok(!writeState(base).includes("sortcol")); // по умолчанию не пишется
+  const url = writeState({ ...base, sortcol: "mean", sortdir: "desc" });
+  assert.match(url, /&sortcol=mean&sortdir=desc/);
+  const back = readState(url, codes, ["DEU"]);
+  assert.equal(back.sortcol, "mean");
+  assert.equal(back.sortdir, "desc");
+  assert.ok(!writeState({ ...base, sortcol: "mean", statview: "chart" }).includes("sortcol")); // у диаграммы сортировки нет
+  assert.equal(readState("?view=stats&sortcol=nonsense", codes, ["DEU"]).sortcol, undefined);
+  assert.equal(readState("?view=chart&sortcol=mean", codes, ["DEU"]).sortcol, undefined);
 });

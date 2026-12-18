@@ -1,6 +1,6 @@
 # Путь данных
 
-Сейчас на сайте все 60 показателей (16 — Всемирный банк, 44 — файлы автора) и три режима — «динамика», «сравнение стран» и «связь».
+Сейчас на сайте все 152 показателя (16 — Всемирный банк, 136 — файлы автора) и три режима — «динамика», «сравнение стран» и «связь».
 
 ```
 API Всемирного банка                          файл автора data/raw/welfare_df.csv
@@ -20,7 +20,7 @@ data/processed/wb_snapshot.json                      │
 ## Шаги
 
 1. **Скачивание (Всемирный банк).** Берём 16 рядов, 72 страны, 1975–2025. Всё складываем в один файл-снимок с датой.
-2. **Файл автора.** Ряды из `data/raw/welfare_df.csv` (таблица «страна — год», 72 страны, годы 1960–2023). Первая порция (`data-batch-1`) — 5 показателей: `gini_disp`, `gini_mkt`, `rel_red` (SWIID 9.8) и `Pub_SocExP_Total`, `Pub_SocExP_Cash` (OECD). Вторая порция (`data-batch-2`) — 9 показателей: `gov_party`, `Coord`, `Level` (порядковые шкалы 1–5), `tu_dens`, `barg`, `coordination_index_LCT`, `Wage9to5`, `turn12_25-54`, `strict_v5`. Третья порция (`data-batch-3`) — 10 показателей блока Education (таблица ниже). Четвёртая порция (`data-batch-4`) — 9 показателей блока Student support and tuition (таблица ниже). Пятая порция (`data-batch-5`) — 11 показателей блоков Social protection и Public finance and taxes (таблица ниже). Читаются только эти столбцы (список — `AUTHOR_SERIES` в `scripts/author_data.py`); в сами файлы ничего не пишется.
+2. **Файл автора.** Ряды из `data/raw/welfare_df.csv` (таблица «страна — год», 72 страны, годы 1960–2023). Первая порция (`data-batch-1`) — 5 показателей: `gini_disp`, `gini_mkt`, `rel_red` (SWIID 9.8) и `Pub_SocExP_Total`, `Pub_SocExP_Cash` (OECD). Вторая порция (`data-batch-2`) — 9 показателей: `gov_party`, `Coord`, `Level` (порядковые шкалы 1–5), `tu_dens`, `barg`, `coordination_index_LCT`, `Wage9to5`, `turn12_25-54`, `strict_v5`. Третья порция (`data-batch-3`) — 10 показателей блока Education (таблица ниже). Четвёртая порция (`data-batch-4`) — 9 показателей блока Student support and tuition (таблица ниже). Пятая порция (`data-batch-5`) — 11 показателей блоков Social protection и Public finance and taxes (таблица ниже). Читаются только эти столбцы (список — `AUTHOR_SERIES` в `scripts/author_data.py`); в сами файлы ничего не пишется. Ветка `data-2` добавила 52 показателя восьми блоков: настройки — `scripts/data2_series.py` (подмешиваются в `AUTHOR_SERIES`), определения World Bank — `scripts/data2_wb_meta.py`, читатели (`read_table`, `read_wbapi`, `read_wid`, словарь `SOURCES`) — `scripts/data2_read.py`; ключ `from_data2` в настройке ряда указывает источник, `d2_column` — столбец, если он назван иначе.
 3. **Сборка.** Из снимка и файла автора делаем маленькие файлы. Одни и те же входные файлы всегда дают одинаковый результат. Если файла автора нет, сборка останавливается с сообщением, а не пропускает ряды молча.
 4. **Сайт** читает список показателей и загружает только нужный файл значений.
 
@@ -128,44 +128,45 @@ data/processed/wb_snapshot.json                      │
 |---|---|
 | `web/index.html` | главная (Home); старые ссылки с настройками (`/?mode=…`) переправляет в `explorer.html` |
 | `web/explorer.html` | конструктор с тремя режимами |
-| `web/analyses.html`, `web/analyses.mjs` | четыре разбора: тексты в HTML, таблицы строятся из `data/analyses.json` |
 | `web/methodology.html`, `web/about.html` | тексты (написаны вручную по `SPEC.md`) |
 | `web/sources.html` | таблица источников, строится из `indicators.json` |
 | `web/pages.mjs` | заполняет числа по блокам на главной и таблицу источников |
-| `web/dom.mjs` | определение, единица, источник, версия, лицензия и предупреждение показателя |
+| `web/dom.mjs` | `foldedName` — длинное название сворачивается до `NAME_LIMIT` (40) знаков с «…» и стрелкой «▾» (в таблицах Explorer и на Sources); определение, единица, источник, версия, лицензия и предупреждение показателя (для карточки ⓘ и таблицы источников) |
+| `web/logic.mjs` (ui-2) | подрубрики `subgroups`, лимиты графика `MAX_BAR_*`/`barLimitMessage`, `zScores`, `sameUnits`, подсказка «нет данных» `countryProblem`; порог `MIN_COUNTRIES` = 25 |
+| `web/stats.mjs` (ui-4) | `CHART_STATS`/`chartStats` (порядок статистик), `sampleLine` (линия «по выборке»), `summaryTitle`; блок «Statistics across the selected countries»: `ACROSS_COLUMNS`, `acrossStats`, `acrossBlock`, `acrossCsvRows`, `withAcross` |
+| `web/logic.mjs` (ui-4) | `NAME_LIMIT`/`foldName`, `END_LABEL_MAX` = 12, `SHAPES`, `relationNote`; в адресе: `value`, `shape`, `sortcol`, `sortdir`, `used`, `form` (chart, table или stats, если выбрано пользователем) |
+| `web/stats.mjs` (ui-2) | колонки «+» `EXTRA_KEYS`; статистика «Сравнения» для нескольких показателей: `COMPARE_STATS`, `alignedStatRows`, `compareStatsCsv`, `compareStatsSheetTable` |
+| `web/help.mjs` | общее окошко «How to read this page» с двумя вкладками: «This page» (`sections`: What you see / What the switches mean / Limits) и «This chart» или «This table» (`views.chart`, `views.table`: What you see / How it is calculated); блоки time, compare, relation, stats; вкладка следует за показанным видом (`refreshHelp`, `helpContext` в app.mjs), окно (aria-modal, Esc, щелчок вне, кнопка, возврат фокуса, на 375 px — нижняя панель); то же окно показывает список стран, которых нет на графике «Связи» |
+| `web/infocard.mjs` | кнопка ⓘ и одна общая карточка показателя (aria, Esc, щелчок вне, возврат фокуса, ссылка Details на `sources.html#ind-КОД`) |
 | `web/style.css` | внешний вид |
-| `web/app.mjs` | читает JSON, реагирует на выбор, рисует график |
-| `web/logic.mjs` | годы, пропуски, поиск, сортировка, год сравнения, расчёты «связи», статистика и сборка CSV (проверяется тестами) |
-| `web/vendor/` | библиотека графиков ECharts 6.1.0 и её лицензия |
+| `web/app.mjs` | читает JSON, реагирует на выбор, рисует график, таблицы и статистику |
+| `web/logic.mjs` | годы, пропуски, поиск, сортировка, год сравнения, расчёты «связи» (в том числе выбор «все / выбранные»), преобразования (индекс, изменение к прошлому году), сборка CSV и чтение/запись адреса (проверяется тестами) |
+| `web/stats.mjs` | статистика за период по странам, сводка по странам, линия тренда (МНК), пояснения; код суммы по годам (список `ADDITIVE_UNITS` пуст: потоков в наборе нет); чистые функции |
+| `web/flags.mjs` | соответствие ISO3 → файл флага, пути и подписи флагов (в списке стран и в таблицах) |
+| `web/xlsx.mjs`, `web/export.mjs` | свой минимальный писатель .xlsx (ZIP без сжатия + SpreadsheetML) и состав листов Data, Sources, Notes; таблица Data — `{ head, head2?, rows }`: `head2` (год или период) — вторая строка заголовка, закрепляются обе |
+| `web/vendor/` | библиотека графиков ECharts 6.1.0 и её лицензия; `flags/` — 72 SVG-флага из flag-icons 7.9.0 (MIT) без изменений, `FLAGS-LICENSE`, `FLAGS-NOTICE` |
 
-Настройки графика хранятся в адресе `explorer.html` (`?mode=time&indicator=…&countries=…&from=…&to=…` или `?mode=compare&indicator=…&countries=…&sort=desc|asc|name`; `view`, `year`, `start`, `end` добавляются, только если выбраны вручную или пришли из адреса), поэтому ссылкой можно поделиться. Неверные значения заменяются значениями по умолчанию.
+Настройки графика хранятся в адресе `explorer.html` (`?mode=time&indicator=…&countries=…&from=…&to=…` или `?mode=compare&indicator=…&countries=…&sort=desc|asc|name`; `view`, `year`, `start`, `end` добавляются, только если выбраны вручную или пришли из адреса), поэтому ссылкой можно поделиться. Неверные значения заменяются значениями по умолчанию. Необязательные ключи появляются в адресе, только если отличаются от значений по умолчанию: «Динамика» — `view=table|stats`, `transform=index|change|diff`, `base`, `scale=log`, `trend=1`; «Сравнение» — `view=average|stats`; «Связь» — `scope=selected`, `avg=own`; статистика — `metric=` и `statview=chart`. «Сравнение» без `indicator` (или с `indicator=`) открывается пустым.
 
-В сравнении страны без данных не рисуются, а перечисляются под графиком; настоящий ноль остаётся строкой с подписью `0`. Год и период из адреса считаются выбранными вручную. В сравнении можно выбрать до 4 показателей (`indicator=КОД1,КОД2`): у каждого своя панель, порядок стран задаёт первый. «Динамика» показывает первый, остальные сохраняются. В виде «среднее за период» берутся только годы с данными; стране нужно не меньше половины лет.
+В сравнении страны без данных не рисуются, а перечисляются под графиком; настоящий ноль остаётся строкой с подписью `0`. Год и период из адреса считаются выбранными вручную. В сравнении число показателей не ограничено в таблице (`MAX_INDICATORS` = 200), столбчатые графики — до 12 стран и 6 показателей (`indicator=КОД1,КОД2`). «Динамика» показывает первый, остальные сохраняются. В виде «среднее за период» берутся только годы с данными; стране нужно не меньше половины лет.
 
 В режиме «связь» адрес такой: `?mode=relation&x=КОД&y=КОД&countries=…`, плюс `view`, `year`, `start`, `end` (только если выбраны вручную или пришли из адреса), и `avg=own` для способа «по своим годам» (только при `view=average`).
 
 Усреднение за период в «связи» (`web/logic.mjs`): по умолчанию `averageObservations` (общие годы, не меньше 5), по выбору `averageOwnObservations` (каждый показатель по своим годам, не меньше 3 у каждого). Дальше путь один: точки → `relationStats` → график, таблицы, CSV. Правила — `SPEC.md` (§5).
 
-Под графиком каждого режима — таблица статистики, а кнопка «Download CSV» скачивает файл с тем, что показано (`explorer-time-series.csv`, `explorer-compare.csv`, `explorer-relationship.csv`). CSV собирается в браузере функциями `csvRows…` и `toCsv` из `logic.mjs`, на сервер ничего не уходит.
+Под графиком «Сравнения» и «Связи» — таблицы статистики; «Динамика» переключается между Chart, Table (годы × страны) и Statistics (статистика за период, `web/stats.mjs`). Кнопки «Download CSV» и «Download Excel (.xlsx)» скачивают то, что показано (`explorer-time-series`, `explorer-compare`, `explorer-relationship`, `explorer-statistics`). CSV собирается функциями `csvRows…`, `statsCsv` и `toCsv`, Excel — `exportWorkbook` из `export.mjs` и `buildXlsx` из `xlsx.mjs`; всё в браузере, на сервер ничего не уходит. Формат .xlsx пишется вручную: ZIP-архив методом «без сжатия» с CRC-32 и файлами SpreadsheetML (`[Content_Types].xml`, `xl/workbook.xml`, листы, стили); строки — `inlineStr`, числа — числами, пустые ячейки не пишутся. Библиотеку не взяли: SheetJS в npm — версия 0.18.5 с известными уязвимостями (~7,5 МБ), write-excel-file требует сборщика, exceljs ~21 МБ. Тесты: структура архива, CRC, повторяемость байтов, чтение независимым Python (`tests/xlsx_check.py`), openpyxl (если установлен).
 
-**Сведения о показателе.** Под графиком (в «связи» — под таблицами) показываются определение, единица, источник, версия, лицензия и дата. Чего нет в метаданных — «not stated»; `unit_verified: false` и `license_verified: false` видны пометкой «not verified».
+**Сведения о показателе.** Показываются в карточке по кнопке ⓘ (рядом с названием выбранного показателя; в списке выбора кнопок нет, там подсказка title с единицей и источником) и на странице Sources по якорю `#ind-КОД`. Чего нет в метаданных — «not stated»; `unit_verified: false` и `license_verified: false` видны пометкой «not verified».
 
-**Название сайта** («Welfare State and Education: Analytics Showcase», в шапке «Welfare State and Education») записано прямо в шести HTML-файлах; при смене править все шесть, их сверяет `tests/pages.test.mjs`.
+**Флаги.** `web/flags.mjs` сопоставляет ISO3 из `countries.json` файлу `web/vendor/flags/<iso2>.svg` (72 страны; тест проверяет, что файлов ровно столько и что у каждой страны он есть). На конце линии графика «Динамики» стоит текстовая подпись кодом ISO3 цветом линии (`endLabel` ECharts, всегда, при любом числе линий; `labelLayout: { moveOverlap: "shiftY" }` разносит близкие подписи по вертикали); флагов на графике нет, порога числа линий нет. В списке стран и таблицах — `<img alt="Flag of …">`. Набор flag-icons (MIT, © 2013 Panayiotis Lipiridis); лицензия и уведомление лежат рядом с файлами.
+
+**Локальные материалы (не в Git).** Архив снятой страницы Analyses — `docs/_local/ANALYSIS_CANDIDATES.md` и `scripts/_local/analyses_archive/`; они в `.gitignore` и в списке закрытых файлов `tests/private_files.test.mjs`.
+
+**Название сайта** («Welfare State and Education: Analytics Showcase», в шапке «Welfare State and Education») записано прямо в пяти HTML-файлах; при смене править все пять, их сверяет `tests/pages.test.mjs`.
 
 **Тексты страниц не обновляются сами.** Для каждого нового показателя в метаданных задаются единица, определение, источник, версия и лицензия (чего нет — «not stated»). При новом показателе, правке данных или изменении правил расчёта поправить `methodology.html` (а для чисел «72 / 60 / 1975–2025» — `index.html`).
 
 Открыть: `python -m http.server 8000 --bind 127.0.0.1 --directory web`, затем http://localhost:8000.
-
-## Числа страницы Analyses
-
-```
-web/data/*.json ──► scripts/build_analyses.mjs ──► web/data/analyses.json ──► web/analyses.mjs
-                    (считает функциями web/logic.mjs)
-```
-
-В скрипте записаны только пары и окна лет. Он же считает влиятельные страны (по одной убираются) и общее число пар и расчётов (прежние берёт из `docs/ANALYSIS_CANDIDATES.md`).
-
-Проверка — `node --test tests/analyses.test.mjs`: файл не устарел; все числа совпадают с независимым расчётом `tests/analyses_reference.py` (точные дроби, допуск 1e-9); пары из `ANALYSIS_CANDIDATES.md` совпадают с документом; каждая ссылка «Open in Explorer» даёт те же n и коэффициенты.
 
 ## Что лежит в web/data
 
@@ -173,7 +174,6 @@ web/data/*.json ──► scripts/build_analyses.mjs ──► web/data/analyses
 |---|---|
 | `indicators.json` | код, название, блок, единица, тип, источник и ссылка, лицензия, годы, заполненность, число стран, дата скачивания. У рядов автора ещё: `definition` (и `definition_note`), `unit_verified`, `unit_note`, `source_version`, `license_verified`, `origin`, `source_file`, `source_file_sha256`, `original_source_files`; у порядковых шкал `valid_range`; у `Level` и `Coord` `note`; у индекса автора `author_index`, `inputs_gap_filled`, `derived_from` |
 | `countries.json` | коды ISO3 и названия 72 стран |
-| `analyses.json` | числа страницы Analyses (`scripts/build_analyses.mjs`) |
 | `values/<код>.json` | `{"страна": {"год": значение}}` |
 | `missing.json` | чего не хватает: рядов (банка и автора), стран, лицензий, стран без значений |
 
@@ -205,7 +205,36 @@ web/data/*.json ──► scripts/build_analyses.mjs ──► web/data/analyses
 ```
 python -X utf8 scripts/fetch_wb_snapshot.py
 python -X utf8 scripts/build_web_data.py
-node scripts/build_analyses.mjs
 ```
 
 Папка `data/` в git не попадает; `web/data/` хранится в git.
+
+### Откуда взяты ряды шестой порции (Education, ветка `edu-1`)
+
+34 ряда. После `edu-4` все 34 ряда читаются из исходных таблиц автора (в `edu-1` 13 брались из сводной таблицы `welfare_df.csv`, в `edu-2` 12 из них переведены, в `edu-4` последний — `SL.UEM.NEET.ZS`). Таблицы автора по образованию (расходы и охват OECD, образовательный уровень взрослых и доходы по уровням, выгрузки ЮНЕСКО и Всемирного банка, файл с отношениями шансов). Таблицы перечислены в словаре `TABLES` в `scripts/author_data.py`; настройка ряда `from_table` указывает таблицу, читатель `read_tracking` (лист и страны вне набора 72 пропускает) или `read_wdi` (выгрузка World Development Indicators: страна по ISO3-коду).
+
+- Строки одной страны и года в таблице расходов разбиты на два блока; они дополняют друг друга, и разные числа в одной клетке — ошибка сборки.
+- «Egypt, Arab Rep.» в таблицах Всемирного банка читается как Egypt (в наборе 72 страна названа так).
+- `exp_5-8_GDP_ps` умножается на 100 (список `SCALE_CODES` в `scripts/author_corrections.py`).
+- В `indicators.json` у новых рядов нет `original_source_files`; `source_file` — метка «education tables (author's compilation)» с контрольной суммой файла; имена файлов остаются только в коде сборки.
+- Поле `observation_frequency` (редкие наблюдения) выводится в карточке ⓘ (`web/dom.mjs`, строка «Observations») и на странице Sources (`web/pages.mjs`).
+- Проверено: значения 60 прежних показателей до и после сборки совпадают побайтно (файлы `web/data/values/*.json`, метаданные `indicators.json`).
+
+### Ряды седьмой порции и PISA 2022 (ветка `edu-2`)
+
+- Из 13 рядов шестой порции, которые читались из сводной таблицы `welfare_df.csv`, 12 переведены на исходные таблицы автора (6 — расходы OECD, 5 — выгрузка edd, `Odds_all` — файл Odds, ключ `odds` в `TABLES`). Сводная таблица округляет часть значений до двух знаков, исходные хранят полную точность. `SL.UEM.NEET.ZS` остаётся из сводной таблицы: в таблицах Всемирного банка у автора другие значения (331 из 905 общих ячеек расходятся больше чем на 0.005). Правило «есть ли такой же ряд» — совпадение значений на общих ячейках с точностью до округления.
+- В `TABLE_ALIASES` добавлены `Czechia` и `Korea` (в таблицах OECD так называются Czech Republic и South Korea): раньше эти страны молча выпадали из рядов, прочитанных из таблиц. Затронуты только ряды порций edu-1 и edu-2; значения 60 прежних показателей не менялись.
+- Таблицы PISA 2022 читает функция из `scripts/read_pisa22.py` (словарь `PISA22` в `scripts/author_data.py`: файл, лист, колонка страны, колонки значений, первая строка; названия Korea, Türkiye, Viet Nam приводятся к названиям набора 72; пометки m, c, a считаются пропуском). Три ряда `LO.PISA.*` получают год 2022 через настройку `append_pisa22` (если 2022 уже есть в основной таблице — ошибка сборки); контрольная сумма таких рядов — сумма контрольных сумм двух файлов. Шесть новых рядов `PISA22.*` читаются настройкой `from_pisa22`; `PISA22.ABILITY.GROUP` — сумма двух опубликованных колонок.
+- Проверка шкалы: средние баллы 2022 из таблиц OECD сравнены с 2018 по общим странам; средняя разница −14.7 (математика, 56 стран), −11.4 (чтение, 55), −5.2 (естествознание, 56) — шкала и определение те же (среднее по ОЭСР не пересчитывается на 500), отдельных рядов не заводили.
+
+### Решения автора ветки `edu-4`
+
+- `SL.UEM.NEET.ZS` читается из таблицы Всемирного банка `edd`; годы 2020–2023 (в таблице их нет) по решению автора (edu-5) добавляются по-ячеечно из `welfare_df` той же настройкой `fill_gaps_from_welfare` (значение — диапазон лет `(2020, 2023)`): 163 ячейки 60 стран; у Китая в этих годах значений в `welfare_df` нет. Итог: 69 стран, 1976–2023, 1094 ячейки (до edu-4 было 67 стран, 1240 ячеек; есть Египет, Македония, Катар). В поле версии (карточка ⓘ и Sources) строка: «Values for 2020-2023 come from the author's compiled table; earlier years from the World Bank extract.» Значения таблицы хранят шумы типа float32 (1.22399997711182): так в исходном файле, как и у других рядов из `edd`.
+- В `ExpGDP_1-4_Gov` и `ExpGDP_1to8_Gov` настройка `fill_gaps_from_welfare` по-ячеечно добавляет из `welfare_df` значения, которых нет в исходной таблице расходов (12 ячеек ЮАР: 2016–2021 и 2012, 2017–2021). Исходная таблица имеет приоритет; ячейки, исключённые решением автора, перечислены в `WELFARE_EXCLUDED` (ЮАР 2016 в `ExpGDP_1-4_Gov`: 4051.94 — пропуск); добавленные ячейки попадают в `WELFARE_FILLED`; в итоге у ЮАР 11 ячеек (5 + 6); контрольная сумма таких рядов — общая для двух файлов. На сайте это не отмечено, запись — в `docs/DATA_RECHECK.md`.
+| `web/logic.mjs` (ui-5) | `noDataLine` (единая строка «No data: … (N countries)»), `niceAxis` (границы и шаг осей рассеяния, пометка «ось не от нуля»), `relationNote` (новые тексты); в адресе: `form=chart|table|stats` (`bars` и `view=stats` читаются как раньше), `sortcol` (в Compare — код показателя), `sortdir`, `zero=1` («Include zero» в Relationship) |
+| `web/app.mjs` (ui-5) | Compare: `drawPanels` с тремя вкладками, `orderIndexes` (сортировка таблицы статистики), `.compare-bar`; Relationship: названия осей вне диаграммы (`#scatter-x`, `#scatter-y`), фиксированное поле графика, `markLine` через 0; таблицы: `tableBlock(..., {plus})` ставит «+» по центру над таблицей, заголовок столбца — `{text, unit, title}` |
+| `web/app.mjs` (ui-6) | `makeTable(..., {plus, plusAt, limit})`: «+» живёт в шапке (`th.has-plus`, `.plus-mini`); `yTitle` — название оси y вдоль оси; в Relationship `zeroLabel` переносится между строками осей `#scatter-y` / `#scatter-x` |
+| `web/logic.mjs` (ui-6) | `NAME_LIMIT` = 90, `COMPARE_NAME_LIMIT` = 160; `foldedName(text, url, limit)` в `web/dom.mjs` |
+| `web/logic.mjs` (ui-7) | `chartIndicators` (какие показатели рисуются на графике «Сравнения»: `drawn`, `empty`, `thin`); `sort` принимает ещё `namedesc`; `niceAxis` с запасом на концах данных в режиме «с нулём» |
+| `web/app.mjs` (ui-7) | сортировка: скрытое поле `#sort` и списки `#sortfield` / `#sortorder`, `#sortdir`, `#csortdir` (select вместо кнопки) |
+

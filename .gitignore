@@ -41,3 +41,7 @@ __pycache__/
 /scripts/build_extra_names.py
 /scripts/build_key_indicators.py
 /scripts/check_author_data.py
+/docs/ANALYSIS_CANDIDATES.md
+/scripts/build_analyses.mjs
+/tests/analyses.test.mjs
+/tests/analyses_reference.py

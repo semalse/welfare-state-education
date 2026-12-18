@@ -1,12 +1,21 @@
 import {
   csvRowsCompare, csvRowsRelation, csvRowsTimeSeries, isOrdinal, statCell, statColumns, statHeader, statName, statsFor, toCsv,
-  CSV_COLUMNS, averageOwnObservations, formatYears, MIN_OWN_YEARS,
-  alignedRows, availability, averageObservations, averageStatus, averageRows, axisLabel, commonYear, comparisonRows, defaultBaseYear, defaultPeriod, defaultRelationYear, defaultYear,
-  effectiveSettings, hideNonPositive, transformLabel, transformStatus, transformedSeries,
-  fitYears, formatCoordinate, formatStat, formatValue, groupIndicators, MAX_INDICATORS, MIN_COUNTRIES, MIN_YEARS, readState, relationCodes, relationPair,
-  relationStats, seriesData, singleObservations, writeState, yearRange,
+  CSV_COLUMNS, averageOwnObservations, formatYears, MIN_OWN_YEARS, missingReasons,
+  alignedRows, availability, averageObservations, averageStatus, averageRows, axisLabel, axisTitle, commonYear, comparisonRows, defaultBaseYear, defaultPeriod, defaultRelationYear, defaultYear,
+  describe, diffStatus, effectiveSettings, hideNonPositive, transformCode, transformLabel, transformStatus, transformedSeries,
+  fitYears, chartIndicators, COMPARE_NAME_LIMIT, niceAxis, noDataLine, relationNote, formatCoordinate, formatStat, formatValue, countryProblem, END_LABEL_MAX, NAME_LIMIT, groupIndicators, subgroups, MAX_INDICATORS, barLimitMessage, MAX_BAR_COUNTRIES, MAX_BAR_INDICATORS, sameUnits, zScores, MIN_COUNTRIES, MIN_YEARS, readState, relationCodes, relationPair,
+  relationCountries, relationStats, relationTitle, seriesData, singleObservations, timeTableRows, writeState, yearRange,
 } from "./logic.mjs";
-import { factList } from "./dom.mjs";
+import { closeInfo, infoButton } from "./infocard.mjs";
+import { element, foldedName } from "./dom.mjs";
+import { bindHelpButton, openPanel, refreshHelp } from "./help.mjs";
+import { flagAlt, flagPath } from "./flags.mjs";
+import {
+  ACROSS_COLUMNS, acrossBlock, acrossCsvRows, acrossStats, acrossTitle, alignedStatRows, chartStats, formatAcross, withAcross, chartTitle, metricUnit, sampleLine, summaryTitle, COMPARE_STATS, compareStat, compareStatsCsv, compareStatsSheetTable, DEFAULT_COMPARE_STAT, EXTRA_KEYS, isNumber, formatMetric, formatSigned, formatSummary, metricsFor, MIN_TREND_POINTS, observations, periodStats, sortStatRows,
+  statOptions, statsCsv, statsNotes, statsSheetTable, summarizeAcross, SUMMARY_ROWS, trendAt, trendFit,
+} from "./stats.mjs";
+import { compareSheetTable, exportWorkbook, relationSheetTable, timeSheetTable } from "./export.mjs";
+import { XLSX_TYPE } from "./xlsx.mjs";
 
 const DEFAULT_INDICATOR = "SL.UEM.TOTL.ZS";
 const DEFAULT_COUNTRIES = ["DEU", "FRA", "POL", "SWE"];
@@ -27,7 +36,36 @@ let drawing = 0;
 let mode = "time";
 // Год, который выбрал пользователь или который пришёл из адреса; null — год по умолчанию.
 let chosenYear = null;
-let chosenView = null;
+let chosenView = null; // «сравнение» и «связь»: "single" или "average"; null — не выбрано
+let chosenDisplay = "chart"; // «динамика»: "chart", "table" или "stats"
+let chosenTrend = false; // «динамика»: линия тренда
+let problems = new Map(); // iso3 → текст: у выбранной страны нет данных в текущей настройке
+let noticeFor = null; // страна, которую пользователь только что выбрал: для неё показываем подсказку
+let checkLink = location.search !== ""; // страницу открыли по ссылке с настройками: подсказка при первой отрисовке
+let hintTimer = 0;
+let chosenForm = null; // «сравнение»: вкладка "chart", "table" или "stats", если выбрал пользователь; null — по лимитам (много стран или показателей → таблица)
+let shownForm = "chart"; // форма, которая показана сейчас (для справки)
+let zeroLabel = null; // «Include zero» переезжает между строками осей, поэтому ссылка хранится здесь
+let chosenZero = false; // «связь»: обе оси включают 0 (Include zero)
+let chosenUsed = false; // «сравнение», период: пометки «годы использовано / годы периода» открыты
+let chosenSortCol = "country"; // статистика: столбец сортировки таблицы ("country" или ключ показателя)
+let chosenSortDir = "asc"; // и направление
+let chosenExtra = false; // статистика: колонки «Years with data», «First/Last year», «Value in first/last year» открыты
+let chosenValue = true; // «динамика»: сами значения (линии стран); можно отключить и оставить только Mean / Median / Trend
+let chosenShape = "lines"; // «динамика»: "lines", "points" или "both"
+let legendOff = new Set(); // страны, выключенные в легенде
+let chosenMean = false; // «динамика»: горизонтальная линия среднего по каждой стране
+let chosenMedian = false; // «динамика»: горизонтальная линия медианы по каждой стране
+let chosenMetric = null; // статистика за период: показатель для диаграммы и порядка строк; null — по умолчанию
+let chosenStatView = "table"; // статистика за период: "table" или "chart"
+let nameToIso = new Map(); // название страны → ISO3, для флажков в таблицах
+// Цвета линий заданы явно: линия, её тренд и подпись на конце берут один и тот же цвет.
+const TREND_SUFFIX = ": linear trend (least squares)";
+const HINT_MS = 8000; // через сколько подсказка «нет данных» исчезает сама
+const END_LABEL_GAP = 14; // px между концом линии и подписью ISO3; запас справа в grid.right рассчитан на него
+const END_LABEL_ROOM = 76;
+const LINE_COLORS = ["#2f6db5", "#d9822b", "#2e9d6a", "#c0392b", "#8e5bb5", "#7a5c3e", "#d86fa6", "#5f6b76", "#9a8a10", "#1f9fb0", "#a0522d", "#3b7a57", "#4682b4", "#c71585", "#6b5b95", "#b8860b"];
+let chosenScope = "all"; // «связь»: "all" (все страны с данными) или "selected" (только выбранные)
 let chosenPeriod = null;
 let chosenAvg = "common"; // способ усреднения в «связи»: "common" (общие годы) или "own" (свои годы)
 let chipsExpanded = false;
@@ -48,13 +86,35 @@ function option(value, text) {
   return new Option(text, value);
 }
 
+// Флажок страны с текстовой заменой; null, если флажка нет.
+function flagImage(iso3, name) {
+  const src = flagPath(iso3);
+  if (!src) return null;
+  const image = new Image(20, 15);
+  image.src = src;
+  image.alt = flagAlt(name);
+  image.className = "flag";
+  image.loading = "lazy";
+  return image;
+}
+
 function renderIndicators() {
+  closeInfo();
   const groups = groupIndicators(indicators, $("indicator-search").value);
   const nodes = [...groups].map(([block, items]) => {
     const group = document.createElement("fieldset");
     const legend = document.createElement("legend");
     legend.textContent = block;
-    group.append(legend, ...items.map(indicatorRow));
+    group.append(legend);
+    for (const [sub, rows] of subgroups(items)) {
+      if (!sub) { group.append(...rows.map(indicatorRow)); continue; }
+      const part = document.createElement("div");
+      part.className = "subgroup";
+      part.setAttribute("role", "group");
+      part.setAttribute("aria-label", `${block}: ${sub}`);
+      part.append(Object.assign(document.createElement("div"), { className: "subgroup-title", textContent: sub }), ...rows.map(indicatorRow));
+      group.append(part);
+    }
     return group;
   });
   const top = $("indicator").scrollTop;
@@ -82,16 +142,16 @@ function renderAxes() {
   const groups = groupIndicators(allowed, "");
   [["axis-x", picked[0], picked[1]], ["axis-y", picked[1], picked[0]]].forEach(([id, own, other]) => {
     const select = $(id);
-    select.replaceChildren(...[...groups].map(([block, items]) => {
+    select.replaceChildren(...[...groups].flatMap(([block, items]) => subgroups(items).map(([sub, rows]) => {
       const group = document.createElement("optgroup");
-      group.label = block;
-      group.append(...items.map((item) => {
+      group.label = sub ? `${block}: ${sub}` : block;
+      group.append(...rows.map((item) => {
         const node = option(item.code, item.name);
         node.disabled = item.code === other;
         return node;
       }));
       return group;
-    }));
+    })));
     select.value = own;
   });
 }
@@ -101,40 +161,45 @@ function setAxes(x, y) {
 }
 
 // Радиокнопки (в сравнении — галочки) вместо <select>: длинные названия переносятся на новую строку.
+// Кнопка ⓘ стоит рядом с подписью, а не внутри неё: внутри label кнопка недопустима.
 function indicatorRow(item) {
+  const row = document.createElement("div");
+  row.className = "ind-row";
   const label = document.createElement("label");
   const radio = document.createElement("input");
   const many = mode === "compare";
   radio.type = many ? "checkbox" : "radio";
   radio.name = "indicator";
   radio.value = item.code;
-  radio.checked = many ? picked.includes(item.code) : item.code === current.code;
-  // Нельзя убрать последний показатель и добавить пятый.
-  radio.disabled = many && (radio.checked ? picked.length === 1 : picked.length >= MAX_INDICATORS);
+  radio.checked = many ? picked.includes(item.code) : item.code === current?.code;
+  // Пятый показатель добавить нельзя; в сравнении можно снять все галочки (тогда «Choose an indicator»).
+  radio.disabled = many && !radio.checked && picked.length >= MAX_INDICATORS;
   radio.addEventListener("change", () => {
     if (!many) return chooseFirst(item.code);
     setPicked(radio.checked ? [...picked, item.code] : picked.filter((c) => c !== item.code));
     $("indicator").querySelector(`input[value="${item.code}"]`)?.focus();
   });
   label.append(radio, item.name);
-  return label;
+  // Без кнопки ⓘ: единица и источник — в подсказке при наведении и на поле (для клавиатуры); полная карточка — у выбранного показателя.
+  const hint = `Unit: ${item.unit || "not stated"}. Source: ${item.source || "not stated"}.`;
+  label.title = hint;
+  radio.title = `${item.name}. ${hint}`;
+  row.append(label);
+  return row;
 }
 
 function renderPicked() {
   const show = mode === "compare";
   $("picked").hidden = !show;
-  $("picked-hint").hidden = !show;
   $("picked").replaceChildren(...picked.map((code) => {
     const item = document.createElement("li");
     item.textContent = indicators.find((i) => i.code === code).name;
-    if (picked.length > 1) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "×";
-      button.setAttribute("aria-label", `Remove ${item.textContent}`);
-      button.addEventListener("click", () => setPicked(picked.filter((c) => c !== code)));
-      item.append(button);
-    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "×";
+    button.setAttribute("aria-label", `Remove ${item.textContent}`);
+    button.addEventListener("click", () => setPicked(picked.filter((c) => c !== code)));
+    item.append(button);
     return item;
   }));
 }
@@ -153,6 +218,7 @@ function renderChips() {
     .filter((c) => selected.has(c.iso3))
     .map((c) => {
       const item = document.createElement("li");
+      item.dataset.iso = c.iso3;
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = `${c.name} ×`;
@@ -166,6 +232,7 @@ function renderChips() {
       return item;
     });
   $("chips").replaceChildren(...chips);
+  markProblems();
   // Больше 10 стран — вместо всех ярлычков одна строка, которую можно развернуть.
   const many = chips.length > 10;
   $("chips-toggle").hidden = !many;
@@ -184,20 +251,71 @@ function renderCountries() {
       box.type = "checkbox";
       box.checked = selected.has(c.iso3);
       box.addEventListener("change", () => {
-        if (box.checked) selected.add(c.iso3);
-        else selected.delete(c.iso3);
+        if (box.checked) {
+          selected.add(c.iso3);
+          noticeFor = c.iso3;
+        } else selected.delete(c.iso3);
         draw();
       });
-      label.append(box, c.name);
+      const flag = flagImage(c.iso3, c.name);
+      label.dataset.iso = c.iso3;
+      label.append(box, ...(flag ? [flag] : []), c.name);
       return label;
     });
   $("countries").replaceChildren(...nodes);
+  markProblems();
+}
+
+// Пометка у выбранных стран без данных: значок и подсказка по наведению (title) и для экранного диктора (aria-label).
+function markProblems() {
+  for (const node of document.querySelectorAll("#countries label[data-iso], #chips li[data-iso]")) {
+    node.querySelector(".nodata-mark")?.remove();
+    const text = selected.has(node.dataset.iso) ? problems.get(node.dataset.iso) : null;
+    if (!text) continue;
+    const mark = document.createElement("span");
+    mark.className = "nodata-mark";
+    mark.textContent = "⚠";
+    mark.title = text;
+    mark.setAttribute("role", "img");
+    mark.setAttribute("aria-label", text);
+    node.append(mark);
+  }
+}
+
+// Короткое сообщение рядом с выбором стран, без окна: исчезает само через несколько секунд или по Esc.
+function showHint(text) {
+  clearTimeout(hintTimer);
+  $("nodata-hint").textContent = text;
+  hintTimer = setTimeout(hideHint, HINT_MS);
+}
+
+function hideHint() {
+  clearTimeout(hintTimer);
+  $("nodata-hint").textContent = "";
+}
+
+function updateProblems(codes, valuesList, chosen, year, start, end, range) {
+  const view = mode === "time" ? "single" : $("view").value;
+  const [from, to] = mode === "time" ? range : view === "single" ? [year, year] : [start, end];
+  const items = codes.map((code) => indicators.find((i) => i.code === code));
+  const own = mode === "relation" && view === "average" && chosenAvg === "own";
+  problems = new Map(chosen.flatMap((country) => {
+    const text = countryProblem({ mode, country, valuesList, items, from, to, view, own });
+    return text ? [[country.iso3, text]] : [];
+  }));
+  markProblems();
+  if (noticeFor && problems.has(noticeFor)) showHint(problems.get(noticeFor));
+  else if (checkLink && problems.size) showHint([...problems.values()][0]);
+  noticeFor = null;
+  checkLink = false;
 }
 
 function setPicked(codes, wanted = {}) {
   picked = codes;
   current = indicators.find((i) => i.code === picked[0]);
   renderIndicators();
+  // Сравнение без выбранного показателя: годов выбирать не из чего, рисуется пустое состояние.
+  if (!current) return draw();
   const years = yearRange(current.year_min, current.year_max);
   const [from, to] = fitYears(
     wanted.from ?? (Number($("from").value) || DEFAULT_FROM),
@@ -224,19 +342,20 @@ function yearBounds() {
 }
 
 function renderMeta() {
-  $("title").textContent = current.name;
+  $("title-text").textContent = current.name;
+  $("title-info").replaceChildren(infoButton(current));
   $("unit").textContent = current.unit;
-  $("facts").replaceChildren(factList(current));
   $("availability").textContent = availability(current);
 }
 
 async function draw() {
   const run = ++drawing;
   const codes = mode === "relation" ? picked.slice(0, 2) : [...picked];
-  renderMeta();
-  renderMode();
   $("selected-count").textContent = `${selected.size} selected`;
   renderChips();
+  renderMode();
+  if (!current) return drawEmpty();
+  renderMeta();
   await Promise.all(codes.filter((c) => !cache.has(c)).map(async (c) => cache.set(c, await load(`data/values/${c}.json`))));
   if (run !== drawing) return; // пока грузили, настройки изменились
 
@@ -244,17 +363,22 @@ async function draw() {
   const valuesList = codes.map((c) => cache.get(c));
   const values = valuesList[0];
   const status = transformStatus(current, values);
-  const settings = effectiveSettings(chosenTransform, chosenScale, status);
+  const diff = diffStatus(current);
+  const settings = effectiveSettings(chosenTransform, chosenScale, status, diff);
   const [rangeFrom, rangeTo] = [Number($("from").value), Number($("to").value)];
   // Базовый год должен лежать внутри «от–до»; иначе возвращается год по умолчанию.
   if (chosenBase !== null && (chosenBase < rangeFrom || chosenBase > rangeTo)) chosenBase = null;
-  const multi = mode === "compare" && codes.length > 1;
+  const multi = mode === "compare";
   const common = multi ? commonYear(valuesList) : null;
   const latest = relation
     ? (defaultRelationYear(values, valuesList[1], countries).year ?? current.year_max)
     : common ?? defaultYear(values) ?? current.year_max;
   const year = chosenYear ?? latest;
   const [start, end] = chosenPeriod ?? defaultPeriod(latest, yearBounds()[0]);
+  const statsOn = statsActive();
+  const compareStatsOn = mode === "compare" && chosenForm === "stats";
+  const metricList = statsOn ? metricsFor(current).filter((m) => m.kind !== "year")
+    : compareStatsOn ? COMPARE_STATS.map(([key]) => ({ key })) : [];
   $("year").value = year;
   $("start").value = start;
   $("end").value = end;
@@ -265,7 +389,19 @@ async function draw() {
     from: $("from").value,
     to: $("to").value,
     sort: $("sort").value,
-    view: chosenView,
+    view: mode === "time" ? chosenDisplay : chosenView,
+    metric: metricList.some((m) => m.key === chosenMetric) ? chosenMetric : null,
+    statview: chosenStatView,
+    trend: chosenTrend && settings.scale !== "log",
+    mean: chosenMean,
+    median: chosenMedian,
+    value: chosenValue,
+    shape: chosenShape,
+    extra: chosenExtra,
+    sortcol: chosenSortCol,
+    sortdir: chosenSortDir,
+    form: chosenForm,
+    used: chosenUsed,
     year: chosenYear,
     start: chosenPeriod?.[0] ?? null,
     end: chosenPeriod?.[1] ?? null,
@@ -273,30 +409,80 @@ async function draw() {
     base: chosenBase,
     scale: settings.scale,
     avg: chosenAvg,
+    scope: chosenScope,
+    zero: chosenZero,
   }));
   const chosen = countries.filter((c) => selected.has(c.iso3));
+  $("compare-empty").hidden = true;
+  $("export").hidden = false;
   $("single").hidden = multi || relation;
   $("multi").hidden = !multi;
   $("relation").hidden = !relation;
+  // Показ таблицы есть только у «динамики»; в других режимах график виден всегда.
+  $("chart").hidden = false;
+  $("data-table").hidden = true;
+  $("stats-controls").hidden = true;
+  $("stats-table").replaceChildren();
+  $("chart-title").hidden = true;
+  $("chart-legend").hidden = true;
+  $("shape-switch").hidden = true;
+  $("trend-note").textContent = "";
   panelCharts.forEach((c) => c.dispose());
   panelCharts = [];
-  $("panels").replaceChildren();
+  $("panel-main").replaceChildren();
+  $("panel-each").replaceChildren();
+  updateProblems(codes, valuesList, chosen, year, start, end, [rangeFrom, rangeTo]);
   if (relation) drawRelation(codes, valuesList, year, start, end);
   else if (multi) drawPanels(codes, valuesList, chosen, year, start, end, common);
-  else if (mode === "compare") drawComparison(values, chosen, year, start, end);
-  else drawLines(values, chosen, status, settings);
+  else if (statsOn) drawStats(values, chosen, rangeFrom, rangeTo);
+  else drawLines(values, chosen, status, diff, settings);
+}
+
+// Показана ли статистика за период: вкладка «Statistics» в «динамике» или вид «Period statistics» в «сравнении» (один показатель).
+function statsActive() {
+  return mode === "time" && chosenDisplay === "stats";
+}
+
+// Что показано сейчас: блок справки (режим или статистика) и вид (график или таблица) — по ним выбирается вторая вкладка окна справки.
+function helpContext() {
+  if (statsActive()) return { key: "stats", view: chosenStatView === "chart" ? "chart" : "table" };
+  if (mode === "time") return { key: "time", view: chosenDisplay === "table" ? "table" : "chart" };
+  if (mode === "compare") return { key: "compare", view: ["table", "stats"].includes(shownForm) ? shownForm : "chart" };
+  return { key: "relation", view: "chart" };
+}
+
+// «Сравнение» без показателя: подсказка вместо графика, адрес остаётся рабочим.
+function drawEmpty() {
+  drawing++;
+  history.replaceState(null, "", writeState({
+    mode, indicators: [], countries: [...selected].sort(), from: $("from").value, to: $("to").value,
+    sort: $("sort").value, view: chosenView, year: chosenYear, start: chosenPeriod?.[0] ?? null, end: chosenPeriod?.[1] ?? null,
+  }));
+  $("compare-empty").hidden = false;
+  for (const id of ["single", "multi", "relation", "export", "stats-controls"]) $(id).hidden = true;
+  panelCharts.forEach((c) => c.dispose());
+  panelCharts = [];
+  $("panel-main").replaceChildren();
+  $("panel-each").replaceChildren();
+  exportJob = null;
+  $("availability").textContent = "";
 }
 
 function renderMode() {
+  refreshHelp();
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
   }
   $("period").hidden = mode !== "time";
-  $("transform-settings").hidden = mode !== "time";
+  $("time-views").hidden = mode !== "time";
+  for (const button of document.querySelectorAll("[data-display]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.display === chosenDisplay));
+  }
+  // В статистике за период всегда исходные значения: преобразования и тренд там не нужны.
+  $("transform-settings").hidden = mode !== "time" || chosenDisplay === "stats";
   const relation = mode === "relation";
   const settings = mode === "compare" || relation; // выбор «год / период» есть в обоих режимах
   $("compare-settings").hidden = !settings;
-  $("sort-label").hidden = relation;
   $("indicator-block").hidden = relation;
   $("relation-axes").hidden = !relation;
   // Порядковая шкала среди выбранных: среднее за период отключено, показывается один год.
@@ -310,11 +496,12 @@ function renderMode() {
   $("single-year").hidden = !settings || average;
   $("average-period").hidden = !settings || !average;
   $("avg-method").hidden = !relation || !average;
-  $("average-note").hidden = mode !== "compare" || !(average || !averageOff.ok);
-  $("average-note").textContent = averageOff.ok ? "" : averageOff.reason;
-  $("gap-note").textContent = mode === "time"
-    ? "Gaps in a line mean missing data."
-    : "Countries without data are listed, not drawn as zero.";
+  const notes = averageOff.ok ? "" : averageOff.reason;
+  // Форма (таблица или графики) и статистика: у одного показателя со статистикой своя таблица и диаграмма (переключатель в самом результате).
+  $("stat").replaceChildren(...COMPARE_STATS.map(([key, label]) => option(key, label)));
+  $("stat").value = COMPARE_STATS.some(([key]) => key === chosenMetric) ? chosenMetric : DEFAULT_COMPARE_STAT;
+  $("average-note").hidden = mode !== "compare" || !(average || notes);
+  $("average-note").textContent = notes;
 }
 
 function drawRelation(codes, valuesList, year, start, end) {
@@ -322,59 +509,75 @@ function drawRelation(codes, valuesList, year, start, end) {
   const [valuesX, valuesY] = valuesList;
   const average = $("view").value === "average";
   const own = average && chosenAvg === "own";
+  // «Все страны с данными» или только выбранные: от этого зависят и точки, и линия, и коэффициенты.
+  const only = chosenScope === "selected";
+  const pool = relationCountries(countries, selected, chosenScope);
   const { points, missing } = average
-    ? (own ? averageOwnObservations : averageObservations)(valuesX, valuesY, countries, start, end)
-    : singleObservations(valuesX, valuesY, countries, year);
+    ? (own ? averageOwnObservations : averageObservations)(valuesX, valuesY, pool, start, end)
+    : singleObservations(valuesX, valuesY, pool, year);
   const { n, enough, stats } = relationStats(points);
-
-  $("relation-axes-note").textContent = `X axis: ${x.name}. Unit: ${x.unit}. Y axis: ${y.name}. Unit: ${y.unit}.`;
-  $("relation-year-note").textContent = relationNote(valuesX, valuesY, year, start, end, average, own);
-  $("relation-message").textContent = n ? "" : "No country has data for both indicators.";
-  $("relation-counter").textContent = `Countries on the chart: ${n} of ${countries.length}`;
-  const why = own
-    ? `fewer than ${MIN_OWN_YEARS} years with data for one of the indicators in the period`
-    : `no data for both indicators${average ? `, or fewer than ${MIN_YEARS} common years` : ""}`;
-  $("relation-no-data").textContent = missing.length ? `Not on the chart (${why}): ${missing.join(", ")}.` : "";
-  for (const id of ["own-note-chart", "own-note-table"]) {
-    $(id).hidden = !own;
-    $(id).textContent = own ? OWN_YEARS_NOTE : "";
+  for (const button of document.querySelectorAll("[data-scope]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.scope === chosenScope));
   }
-  $("relation-filter-note").textContent = "Selected countries are highlighted and the others are paler. " +
-    "The line and coefficients are always calculated for all countries with data, not only the selected ones.";
+  $("relation-title-text").textContent = relationTitle(x, y, average ? `${start}–${end}, period average` : `${year}`);
+  $("relation-title-info").replaceChildren(infoButton([x, y]));
+  const tooShort = average && end - start + 1 < (own ? MIN_OWN_YEARS : MIN_YEARS);
+  $("relation-message").textContent = n ? ""
+    : only && !selected.size ? "No countries are selected. Select some, or switch to all countries."
+      : tooShort ? `This period is shorter than ${own ? MIN_OWN_YEARS : MIN_YEARS} years, so no country qualifies.`
+        : "No country has data for both indicators.";
+  $("relation-counter-text").textContent = `Countries on the chart: ${n} of ${pool.length}${only ? " selected" : ""}`;
+  $("relation-counter-info").replaceChildren(...(missing.length ? [missingButton(missing, average, own)] : []));
+  $("relation-note").textContent = relationNote(chosenScope, n);
   renderStats(n, enough, stats, x, y);
-  renderSources([x, y]);
   $("relation-tables").replaceChildren(relationTables(points, x, y, average, own));
   setExport("explorer-relationship.csv", [x, y], () => (average
     ? csvRowsRelation([x, y], points, null, start, end, chosenAvg)
-    : csvRowsRelation([x, y], points, year)), own ? [...CSV_COLUMNS, "averaging"] : CSV_COLUMNS);
-  drawScatter(points, enough ? stats : null, x, y, average);
+    : csvRowsRelation([x, y], points, year)), own ? [...CSV_COLUMNS, "averaging"] : CSV_COLUMNS, {
+    table: () => relationSheetTable(points, x, y, average, own, average ? `average ${start}–${end}` : year),
+    settings: () => [
+      ["Mode", "Relationship"], ["X", `${x.name} (${x.unit})`], ["Y", `${y.name} (${y.unit})`],
+      ["Countries used", only ? `selected only: ${pool.map((c) => c.name).join(", ")}` : "all countries with data for both indicators"],
+      [average ? "Period" : "Year", average ? `${start}–${end}` : String(year)],
+      ["Averaging", !average ? "" : own ? "each indicator over its own years (at least 3 each)" : "common years only (at least 5)"],
+      ["Countries on the chart (n)", String(n)],
+    ],
+  });
+  drawScatter(points, enough ? stats : null, x, y, average, !only);
 }
 
-const OWN_YEARS_NOTE = "Indicators are averaged over different years; for fast-changing series " +
-  "(for example, unemployment) the comparison is less strict.";
-
-function relationNote(valuesX, valuesY, year, start, end, average, own) {
-  if (own) {
-    return `Period ${start}–${end}: each point is a country's averages, each indicator over its own years with data. ` +
-      `A country needs at least ${MIN_OWN_YEARS} years of each indicator.` +
-      (end - start + 1 < MIN_OWN_YEARS ? ` This period is shorter than ${MIN_OWN_YEARS} years, so no country qualifies.` : "");
-  }
-  if (average) {
-    return `Period ${start}–${end}: each point is a country's average over the years where both indicators have data ` +
-      `(the same years for X and Y). A country needs at least ${MIN_YEARS} such years.` +
-      (end - start + 1 < MIN_YEARS ? ` This period is shorter than ${MIN_YEARS} years, so no country qualifies.` : "");
-  }
-  if (chosenYear) return `Year ${year}: chosen by you or taken from the link.`;
-  const { n, enough } = defaultRelationYear(valuesX, valuesY, countries);
-  return enough
-    ? `Year ${year}: the latest year with at least ${MIN_COUNTRIES} countries having both indicators (${n} countries).`
-    : `Year ${year}: no year has ${MIN_COUNTRIES} countries with both indicators, so the year with the most countries is used (${n}).`;
+// Локальная кнопка ⓘ у счётчика стран: кого нет на графике и почему (прокручиваемое окно).
+function missingButton(missing, average, own) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "info-button";
+  button.textContent = "ⓘ";
+  button.setAttribute("aria-label", `Countries not on the chart: ${missing.length}`);
+  button.setAttribute("aria-haspopup", "dialog");
+  button.setAttribute("aria-expanded", "false");
+  button.addEventListener("click", () => {
+    const root = document.createElement("div");
+    for (const { reason, entries } of missingReasons(missing, { average, own })) {
+      const heading = document.createElement("h3");
+      heading.textContent = `${reason[0].toUpperCase()}${reason.slice(1)} (${entries.length})`;
+      const list = document.createElement("ul");
+      list.className = "scroll-list";
+      for (const { name, detail } of entries) {
+        const item = document.createElement("li");
+        item.textContent = detail ? `${name}: ${detail}` : name;
+        list.append(item);
+      }
+      root.append(heading, list);
+    }
+    openPanel(button, `Countries not on the chart (${missing.length})`, root);
+  });
+  return button;
 }
 
 function renderStats(n, enough, stats, x, y) {
   const box = $("relation-stats");
   if (!enough) {
-    box.textContent = `n = ${n}, fewer than ${MIN_COUNTRIES} countries: line and coefficients are not shown.`;
+    box.replaceChildren(); // почему линии и коэффициентов нет, сказано в строке над графиком
     return;
   }
   const rows = [
@@ -396,20 +599,20 @@ function renderStats(n, enough, stats, x, y) {
   box.replaceChildren(list);
 }
 
-function renderSources(items) {
-  $("relation-sources").replaceChildren(...items.map((item) => {
-    const block = document.createElement("div");
-    block.append(Object.assign(document.createElement("h3"), { textContent: item.name }), factList(item),
-      Object.assign(document.createElement("p"), { textContent: availability(item) }));
-    return block;
-  }));
+// Название оси y: вдоль оси, повёрнуто на 90°; длинное обрезается по высоте поля с многоточием, полное — в подсказке при наведении.
+function yTitle(text, height) {
+  return {
+    name: text, nameLocation: "middle", nameRotate: 90, nameGap: 52,
+    nameTruncate: { maxWidth: Math.max(height - 50, 80), ellipsis: "…" }, nameTextStyle: { fontSize: 12 },
+    triggerEvent: true, tooltip: { show: true, formatter: () => text },
+  };
 }
 
 // Без выбранных стран все точки обычные; с выбранными они ярче, остальные бледнее. Подписей у точек нет.
-function drawScatter(points, stats, x, y, average) {
+function drawScatter(points, stats, x, y, average, highlight) {
   scatter ??= echarts.init($("scatter"));
   scatter.resize();
-  const some = selected.size > 0;
+  const some = highlight && selected.size > 0;
   const data = points.map((p) => {
     const on = !some || selected.has(p.iso3);
     return {
@@ -437,18 +640,42 @@ function drawScatter(points, stats, x, y, average) {
       z: 1,
     });
   }
-  const axis = (item) => ({
+  // Диапазоны осей подгоняются под данные (или включают 0 при «Include zero»); границы и шаг круглые, первое и последнее деления подписаны.
+  const [xs, ys] = [points.map((p) => p.x), points.map((p) => p.y)];
+  const range = (values) => niceAxis(values.length ? Math.min(...values) : 0, values.length ? Math.max(...values) : 1, chosenZero);
+  const [rx, ry] = [range(xs), range(ys)];
+  // Название оси y — в диаграмме вдоль оси (поле графика от него не зависит); название оси x — строкой под диаграммой.
+  // В строке оси стоят пометка «axis does not start at zero» и флажок «Include zero» (один на обе оси): он у первой оси с пометкой, иначе у x.
+  zeroLabel ??= $("zero-label");
+  const rowY = $("scatter-y");
+  const rowX = $("scatter-x");
+  rowY.replaceChildren(...(ry.startsAboveZero ? [element("span", "Y axis does not start at zero", "axis-note")] : []));
+  rowX.replaceChildren("X axis: ", foldedName(axisTitle(x)), ...(rx.startsAboveZero ? [element("span", "axis does not start at zero", "axis-note")] : []));
+  (ry.startsAboveZero ? rowY : rowX).append(zeroLabel);
+  rowY.hidden = !ry.startsAboveZero;
+  $("scatter").setAttribute("role", "img");
+  $("scatter").setAttribute("aria-label", `Scatter plot. Y axis: ${axisTitle(y)}. X axis: ${axisTitle(x)}.`);
+  // В режиме «с нулём» через 0 проведены линии осей.
+  if (chosenZero && series[0]) {
+    series[0].markLine = {
+      silent: true, symbol: "none", animation: false, label: { show: false },
+      lineStyle: { color: "#6b7480", width: 1, type: "solid" },
+      data: [{ xAxis: 0 }, { yAxis: 0 }],
+    };
+  }
+  const axis = (range) => ({
     type: "value",
-    scale: true,
-    name: item.unit,
-    nameLocation: "middle",
-    axisLabel: { formatter: axisLabel },
+    min: range.min,
+    max: range.max,
+    interval: range.step,
+    axisLine: { onZero: false }, // оси — по левой и нижней границе поля, а не посреди данных
+    axisLabel: { formatter: axisLabel, showMinLabel: true, showMaxLabel: true, hideOverlap: false },
   });
   scatter.setOption(
     {
       animation: false,
-      // Поля заданы вручную: под подписи делений и названия осей (единицы) нужно место.
-      grid: { left: 76, right: 24, top: 16, bottom: 56 },
+      // Поле графика фиксировано: отступы под подписи делений заданы в пикселях и не зависят от показателей.
+      grid: { left: 76, right: 24, top: 16, bottom: 36, containLabel: false },
       tooltip: {
         trigger: "item",
         confine: true,
@@ -462,8 +689,8 @@ function drawScatter(points, stats, x, y, average) {
               : `\n(average of ${item.data.years} years)`);
         },
       },
-      xAxis: { ...axis(x), nameGap: 34 },
-      yAxis: { ...axis(y), nameGap: 54 },
+      xAxis: axis(rx),
+      yAxis: { ...axis(ry), ...yTitle(axisTitle(y), $("scatter").clientHeight - 52) },
       series,
     },
     { notMerge: true },
@@ -473,68 +700,52 @@ function drawScatter(points, stats, x, y, average) {
 // ---------- Таблицы статистики и экспорт CSV ----------
 
 // Таблица из заголовков и строк текста. Строка с total: true — сводная.
-function makeTable(headers, rows) {
+// wide — много столбцов, первый закреплён; flags — в первом столбце названия стран, рядом с ними флажок.
+function makeTable(headers, rows, { wide = false, flags = false, plus = null, plusAt = 0, limit = NAME_LIMIT } = {}) {
   const table = document.createElement("table");
-  table.className = "stats";
+  table.className = wide ? "stats wide" : "stats";
   const head = table.createTHead().insertRow();
-  for (const text of headers) head.append(Object.assign(document.createElement("th"), { textContent: text, scope: "col" }));
+  // Заголовок — строка или {text, unit, title}: единица стоит отдельной строкой под названием, title — подсказка с полным названием.
+  for (const header of headers) {
+    const { text, unit = "", title = "" } = typeof header === "string" ? { text: header } : header;
+    const cell = Object.assign(document.createElement("th"), { scope: "col" });
+    cell.append(foldedName(text, null, limit));
+    if (unit) cell.append(element("span", unit, "unit-line"));
+    if (title) cell.title = title;
+    head.append(cell);
+  }
+  // Маленькая кнопка «+» / «−» сидит в шапке на правой границе столбца plusAt: там появляются дополнительные столбцы.
+  if (plus) {
+    const cell = head.cells[Math.min(plusAt, head.cells.length - 1)];
+    cell.classList.add("has-plus");
+    cell.append(plus);
+  }
   const body = table.createTBody();
   for (const { cells, total } of rows) {
     const row = body.insertRow();
     if (total) row.className = "total";
-    for (const text of cells) row.insertCell().textContent = text;
+    cells.forEach((text, i) => {
+      const cell = row.insertCell();
+      const flag = flags && i === 0 && nameToIso.has(text) ? flagImage(nameToIso.get(text), text) : null;
+      if (flag) cell.append(flag, " ");
+      cell.append(i === 0 && !flag ? foldedName(text, null, limit) : text);
+    });
   }
   return table;
 }
 
 // Блок: заголовок и таблица в прокручиваемой рамке.
-function tableBlock(title, headers, rows) {
+function tableBlock(title, headers, rows, options = {}) {
   const block = document.createElement("div");
   block.className = "table-block";
   const wrap = document.createElement("div");
-  wrap.className = "table-scroll";
-  wrap.append(makeTable(headers, rows));
+  wrap.className = options.wide ? "table-scroll tall" : "table-scroll";
+  wrap.append(makeTable(headers, rows, options));
   const heading = document.createElement("h3");
   heading.textContent = title;
-  block.append(heading, wrap);
+  block.append(heading);
+  block.append(wrap);
   return block;
-}
-
-const statRow = (label, stats, ordinal, total = false) =>
-  ({ cells: [label, ...statColumns(ordinal).map((key) => statCell(key, stats))], total });
-
-function statHeaders(item, first) {
-  return [first, ...statColumns(isOrdinal(item)).map((key) => statHeader(key, item.unit))];
-}
-
-// «Динамика»: статистики каждой страны по выбранным годам.
-// Статистики считаются по тому, что показано: после преобразования (в заголовке сказано, по каким значениям).
-function timeTable(item, chosen, values, years, transform, base) {
-  const ordinal = isOrdinal(item);
-  const rows = chosen.map((c) => statRow(c.name, statsFor(transformedSeries(values[c.iso3], years, transform, base).data.filter((v) => v !== null), ordinal), ordinal));
-  const what = { none: "", index: `, calculated on index values (${base} = 100)`, change: ", calculated on annual change, % (relative change)" }[transform];
-  const headers = [
-    "Country",
-    ...statColumns(ordinal).map((key) => statHeader(key, shortUnit(item, transform, base))),
-  ];
-  $("stats-table").replaceChildren(tableBlock(`Statistics by country, ${years[0]}–${years.at(-1)}${what}`, headers, rows));
-}
-
-// «Сравнение»: значения стран (с числом лет для периода) и сводка по показанным странам.
-// rows — {name, value, years}; value null — страна без данных.
-function compareTables(item, rows, length) {
-  const ordinal = isOrdinal(item);
-  const head = ["Country", `Value (${item.unit})`, ...(length ? ["Years used"] : [])];
-  const body = rows.map((r) => ({
-    cells: [r.name, r.value === null ? "no data" : formatCoordinate(r.value), ...(length ? [`${r.years}/${length}`] : [])],
-  }));
-  const shown = statsFor(rows.map((r) => r.value).filter((v) => v !== null), ordinal);
-  const wrap = document.createElement("div");
-  wrap.append(
-    tableBlock("Values by country", head, body),
-    tableBlock("Summary of the countries shown", statHeaders(item, "Group"), [statRow("Countries shown", shown, ordinal, true)]),
-  );
-  return wrap;
 }
 
 // «Связь»: статистики X и Y по всем странам графика и таблица стран.
@@ -553,7 +764,7 @@ function relationTables(points, x, y, average, own) {
   wrap.append(
     tableBlock("Statistics of all countries on the chart", ["Indicator", "Unit", ...cols.map(statName)], rows),
     tableBlock("Countries on the chart", ["Country", `X (${x.unit})`, `Y (${y.unit})`,
-      ...(own ? ["Years used for X", "Years used for Y"] : average ? ["Common years"] : [])], list),
+      ...(own ? ["Years used for X", "Years used for Y"] : average ? ["Common years"] : [])], list, { flags: true }),
   );
   return wrap;
 }
@@ -561,24 +772,37 @@ function relationTables(points, x, y, average, own) {
 // Что скачает кнопка: имя файла и функция, строящая CSV из того, что показано сейчас.
 let exportJob = null;
 
-function setExport(filename, items, rows, columns) {
-  exportJob = { filename, rows, columns };
-  $("export-note").textContent = `CSV contains what is shown now. Data: ${items.map((i) => `${i.name} — ${i.source}, ${i.license}`).join("; ")}.`;
+// sheet: { table(), settings() } — лист Data (то же, что на экране) и пары для листа Notes.
+function setExport(filename, items, rows, columns, sheet) {
+  exportJob = { filename, rows, columns, items, sheet };
+  $("export-note").textContent = `Data: ${items.map((i) => `${i.name} — ${i.source}, ${i.license}`).join("; ")}.`;
 }
 
-function download() {
-  if (!exportJob) return;
-  const blob = new Blob([toCsv(exportJob.rows(), exportJob.columns)], { type: "text/csv;charset=utf-8" });
+function saveBlob(blob, filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = exportJob.filename;
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(link.href);
 }
 
+function download() {
+  if (!exportJob) return;
+  saveBlob(new Blob([toCsv(exportJob.rows(), exportJob.columns)], { type: "text/csv;charset=utf-8" }), exportJob.filename);
+}
+
+// Excel собирается в браузере, на сервер ничего не уходит.
+function downloadExcel() {
+  if (!exportJob?.sheet) return;
+  const { table, settings } = { table: exportJob.sheet.table(), settings: exportJob.sheet.settings() };
+  const page = `${location.pathname.split("/").pop()}${location.search}`;
+  const bytes = exportWorkbook({ table, items: exportJob.items, settings, date: new Date().toLocaleDateString("en-CA"), page });
+  saveBlob(new Blob([bytes], { type: XLSX_TYPE }), exportJob.filename.replace(/\.csv$/, ".xlsx"));
+}
+
 function showSummary(shown, empty, emptyText) {
   $("counter").textContent = `Countries with data: ${shown} of ${selected.size} selected`;
-  $("no-data").textContent = empty.length ? `${emptyText}: ${empty.join(", ")}.` : "";
+  $("no-data").textContent = noDataLine(empty);
   $("message").textContent = shown ? "" : selected.size ? "No data to show." : "Select at least one country.";
 }
 
@@ -588,49 +812,174 @@ function setChartHeight(height) {
   chart.resize();
 }
 
-// Короткая единица для заголовков колонок таблицы.
-function shortUnit(item, transform, base) {
-  return transform === "index" ? `index, ${base} = 100` : transform === "change" ? "% change" : item.unit;
-}
-
 // Элементы управления преобразованием: недоступное отключено и объяснено в тексте.
-function renderTransformControls(status, settings, years, base) {
+// status — индекс, проценты и лог-шкала; diff — абсолютное изменение (ему отрицательные значения не мешают).
+function renderTransformControls(status, diff, settings, years, base, { trendOn, trendPossible, any, log }) {
   $("transform").value = settings.transform;
-  $("transform").disabled = !status.ok;
+  for (const choice of $("transform").options) {
+    choice.disabled = choice.value === "none" ? false : choice.value === "diff" ? !diff.ok : !status.ok;
+  }
+  $("transform").disabled = !status.ok && !diff.ok;
   $("base-label").hidden = settings.transform !== "index";
   $("base").replaceChildren(...years.map((y) => option(y, y)));
   $("base").value = base;
+  const stepwise = settings.transform === "change" || settings.transform === "diff";
   $("log-scale").checked = settings.scale === "log";
-  $("log-scale").disabled = !status.ok || settings.transform === "change";
-  $("transform-help").textContent = !status.ok
-    ? status.reason
-    : settings.transform === "change"
-      ? "Log scale is not available with annual change: the values can be zero or negative."
-      : "";
+  $("log-scale").disabled = !status.ok || stepwise;
+  // Value, Mean, Median и Trend считаются по одним и тем же данным и не зависят друг от друга.
+  // Недоступно только то, чего при текущих настройках нельзя посчитать; причина — в подсказке (title) и в тексте под флажками.
+  const why = {
+    "mean-line": any ? "" : "There are no values to calculate from.",
+    "median-line": any ? "" : "There are no values to calculate from.",
+    trend: !any ? "There are no values to calculate from." : log ? "The trend line is not drawn on a log scale."
+      : !trendPossible ? `The trend needs at least ${MIN_TREND_POINTS} years with data in a country.` : "",
+  };
+  $("value-line").checked = chosenValue;
+  $("trend").checked = trendOn;
+  $("mean-line").checked = chosenMean && any;
+  $("median-line").checked = chosenMedian && any;
+  for (const [id, reason] of Object.entries(why)) {
+    $(id).disabled = reason !== "";
+    $(id).title = reason;
+    $(id).parentElement.title = reason;
+  }
+  $("transform-help").textContent = [
+    !status.ok ? `${status.reason}${diff.ok ? " The absolute change vs previous year is still available." : ""}` : "",
+    status.ok && stepwise ? "Log scale is not available with the change vs previous year: the values can be zero or negative." : "",
+    ...Object.values(why).filter(Boolean).filter((t, i, all) => all.indexOf(t) === i),
+  ].filter(Boolean).join(" ");
 }
 
 // Пояснения под графиком: как посчитано, кто исключён, сколько точек скрыто.
 function transformNotes(settings, base, baseWhy, excluded, noPoints, hiddenByLog) {
-  const info = {
-    none: "",
-    index: `Index: value ÷ value in ${base} × 100, so ${base} = 100. ${baseWhy}`,
-    change: "Annual change, % (relative change): (value ÷ previous year's value − 1) × 100, only between neighbouring years. " +
-      "A year without a valid previous value (missing or zero) is left as a gap; the first year of a series has no value. " +
-      "This is a relative change, not a difference in percentage points.",
-  }[settings.transform];
-  $("transform-info").textContent = info;
   $("transform-excluded").textContent = [
     excluded.length ? `Not in the index (no valid base value in ${base}): ${excluded.join(", ")}.` : "",
     noPoints.length ? `Nothing to show on the chart for: ${noPoints.join(", ")}.` : "",
   ].filter(Boolean).join(" ");
   const total = hiddenByLog.reduce((sum, h) => sum + h.hidden, 0);
-  $("log-note").textContent = settings.scale !== "log" ? ""
-    : total
-      ? `Log scale: ${total} point${total === 1 ? "" : "s"} with values ≤ 0 not shown: ${hiddenByLog.map((h) => `${h.name} (${h.hidden})`).join(", ")}.`
-      : "Log scale: all values are positive, nothing is hidden.";
+  $("log-note").textContent = settings.scale === "log" && total
+    ? `Log scale: ${total} point${total === 1 ? "" : "s"} with values ≤ 0 not shown: ${hiddenByLog.map((h) => `${h.name} (${h.hidden})`).join(", ")}.`
+    : "";
 }
 
-function drawLines(values, chosen, status, settings) {
+// Таблица «динамики»: годы строками, страны столбцами, шапка закреплена; пропуск — «—».
+function timeDataTable(rows, chosen, label, years) {
+  const table = document.createElement("table");
+  table.className = "stats";
+  const head = table.createTHead().insertRow();
+  head.append(Object.assign(document.createElement("th"), { textContent: "Year", scope: "col" }));
+  for (const c of chosen) {
+    // В шапке только названия стран, без флажков: флажки остались в списке стран.
+    head.append(Object.assign(document.createElement("th"), { textContent: c.name, scope: "col" }));
+  }
+  const body = table.createTBody();
+  for (const [year, ...cells] of rows) {
+    const row = body.insertRow();
+    row.insertCell().textContent = String(year);
+    for (const value of cells) {
+      const cell = row.insertCell();
+      cell.textContent = value === null ? "—" : formatCoordinate(value);
+      if (value === null) cell.className = "gap";
+    }
+  }
+  const wrap = document.createElement("div");
+  wrap.className = "table-scroll tall";
+  wrap.append(table);
+  const block = document.createElement("div");
+  block.className = "table-block";
+  block.append(Object.assign(document.createElement("h3"), { textContent: `Values by year, ${years[0]}–${years.at(-1)}: ${label}` }),
+    wrap);
+  return block;
+}
+
+// Подпись на конце линии: код страны ISO3 цветом линии, пока стран на графике не больше END_LABEL_MAX (иначе остаются легенда и подсказка).
+// Близкие подписи сдвигаются по вертикали (labelLayout).
+function endLabel(country, color, show) {
+  return { show, distance: END_LABEL_GAP, formatter: country.iso3, color, fontSize: 11, fontWeight: 600 };
+}
+
+// Серии графика: линия каждой страны и, если нужно, её линия тренда. entries — {country, data}; data — значения по годам.
+// Хвост из пропусков отрезается, чтобы подпись стояла у последней точки с данными.
+// look: { value, shape, labels } — показывать ли сами значения, вид (lines / points / both) и подписи на концах.
+function lineSeries(entries, years, trendOn, centre = { mean: false, median: false }, look = { value: true, shape: "both", labels: true }) {
+  const series = [];
+  const trendMissing = [];
+  const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+  entries.forEach((entry, index) => {
+    const { country, data } = entry;
+    const color = entry.color ?? LINE_COLORS[index % LINE_COLORS.length];
+    const first = data.findIndex((v) => v !== null);
+    const last = data.findLastIndex((v) => v !== null);
+    const cut = data.slice(0, last + 1);
+    const lone = (i) => cut[i] !== null && cut[i - 1] == null && cut[i + 1] == null; // одиночный год между пропусками
+    const points = look.shape !== "lines";
+    series.push({
+      name: country.name, type: "line", connectNulls: false, itemStyle: { color }, z: 2,
+      // «Lines»: только линия, но одиночный год между пропусками остаётся точкой; «Points»: только отметки; «Lines + points»: и то и другое.
+      data: look.shape === "lines" ? cut.map((v, i) => (lone(i) ? { value: v, symbol: "circle", symbolSize: 5 } : v)) : cut,
+      symbol: look.shape === "lines" ? "none" : "circle", symbolSize: points ? 6 : 5, showAllSymbol: points,
+      lineStyle: { color, ...(look.shape === "points" && { width: 0 }) },
+      // Без «Value» линия не рисуется, но серия остаётся: по ней легенда и расчёты.
+      ...(!look.value && { silent: true, symbol: "none", data: cut.map(() => null), lineStyle: { color, width: 0 } }),
+      endLabel: endLabel(country, color, look.value && look.labels), labelLayout: { moveOverlap: "shiftY" },
+    });
+    // Среднее и медиана — по значениям, которые показаны на графике (после преобразования; на лог-шкале без скрытых точек).
+    const shownValues = data.filter(isNumber);
+    if (shownValues.length) {
+      const { mean, median } = describe(shownValues);
+      for (const [on, label, value, type] of [[centre.mean, "mean", mean, [8, 4]], [centre.median, "median", median, [2, 3]]]) {
+        if (!on) continue;
+        series.push({
+          name: `${country.name}: ${label}`, type: "line", symbol: "none", silent: true, z: 1,
+          data: years.map(() => value), itemStyle: { color }, lineStyle: { color, type, width: 1.2 },
+          tooltip: { valueFormatter: (v) => (v === null || v === undefined ? "no data" : `${number.format(v)} (${label} of the period)`) },
+        });
+      }
+    }
+    if (!trendOn) return;
+    const fit = trendFit(observations(data, years));
+    if (!fit) {
+      trendMissing.push(country.name);
+      return;
+    }
+    const slope = formatSigned(fit.slope);
+    // Тренд — только между первым и последним годом с данными. В легенде его нет: он включается и выключается вместе со своей линией.
+    series.push({
+      name: `${country.name}${TREND_SUFFIX}`, type: "line", symbol: "none", silent: true, z: 1,
+      data: years.slice(0, last + 1).map((year, i) => (i < first ? null : trendAt(fit, year))),
+      itemStyle: { color }, lineStyle: { color, type: "dashed", width: 1.5 },
+      tooltip: { valueFormatter: (v) => (v === null || v === undefined ? "no data" : `${number.format(v)} (slope ${slope} per year)`) },
+    });
+  });
+  return { series, trendMissing };
+}
+
+// Легенда рядами под графиком: названия переносятся, прокрутки и листания нет. Щелчок включает и выключает страну (и её линии тренда, среднего, медианы).
+function renderLegend(lines) {
+  const box = $("chart-legend");
+  box.hidden = !lines.length;
+  box.replaceChildren(...lines.map(({ country }, index) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    const off = legendOff.has(country.name);
+    button.setAttribute("aria-pressed", String(!off));
+    button.title = `${country.name}: ${off ? "show" : "hide"} on the chart`;
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = LINE_COLORS[index % LINE_COLORS.length];
+    button.append(swatch, country.name);
+    button.addEventListener("click", () => {
+      if (legendOff.has(country.name)) legendOff.delete(country.name);
+      else legendOff.add(country.name);
+      draw();
+    });
+    item.append(button);
+    return item;
+  }));
+}
+
+function drawLines(values, chosen, status, diff, settings) {
   const years = yearRange(Number($("from").value), Number($("to").value));
   const { transform } = settings;
   const log = settings.scale === "log";
@@ -643,7 +992,6 @@ function drawLines(values, chosen, status, settings) {
     : everyone
       ? "Base year: the first year in the range where all selected countries have data."
       : "Base year: no year in the range has data for all selected countries, so the year with the most countries is used.";
-  renderTransformControls(status, settings, years, base);
 
   const lines = [];
   const empty = [];
@@ -663,78 +1011,204 @@ function drawLines(values, chosen, status, settings) {
     const shown = log ? hideNonPositive(result.data) : { data: result.data, hidden: 0 };
     if (shown.hidden) hiddenByLog.push({ name: country.name, hidden: shown.hidden });
     if (shown.data.every((v) => v === null)) noPoints.push(country.name);
-    else lines.push({ name: country.name, type: "line", data: shown.data, connectNulls: false, symbolSize: 5, showAllSymbol: true });
+    else lines.push({ country, data: shown.data, color: LINE_COLORS[lines.length % LINE_COLORS.length] });
   }
+  // Что можно посчитать при текущих настройках: от этого зависит, какие флажки доступны.
+  const trendPossible = !log && lines.some(({ data }) => observations(data, years).length >= MIN_TREND_POINTS);
+  const trendOn = chosenTrend && trendPossible;
+  renderTransformControls(status, diff, settings, years, base, { trendOn, trendPossible, any: lines.length > 0, log });
+  const active = lines.filter(({ country }) => !legendOff.has(country.name));
+  const look = { value: chosenValue, shape: chosenShape, labels: active.length <= END_LABEL_MAX };
+  const { series, trendMissing } = lineSeries(active, years, trendOn, { mean: chosenMean && lines.length > 0, median: chosenMedian && lines.length > 0 }, look);
 
   showSummary(lines.length, empty, "No data for these years");
   transformNotes(settings, base, baseWhy, excluded, noPoints, hiddenByLog);
   const label = transformLabel(transform, base, current.unit);
-  $("unit").textContent = transform === "none" ? current.unit : `${label} (original unit: ${current.unit})`;
-  timeTable(current, chosen, values, years, transform, base);
-  setExport("explorer-time-series.csv", [current], () => csvRowsTimeSeries(current, values, chosen, years, transform, base));
+  $("unit").textContent = transform === "none" ? current.unit : transform === "diff" ? label : `${label} (original unit: ${current.unit})`;
+  $("trend-note").textContent = trendOn && trendMissing.length
+    ? `No trend line (fewer than ${MIN_TREND_POINTS} years with data): ${trendMissing.join(", ")}.` : "";
+  setExport("explorer-time-series.csv", [current], () => csvRowsTimeSeries(current, values, chosen, years, transform, base), undefined, {
+    table: () => timeSheetTable(values, chosen, years, transform, base),
+    settings: () => [
+      ["Mode", "Time series"], ["Indicator", current.name], ["Unit", current.unit],
+      ["Countries", chosen.map((c) => c.name).join(", ")], ["Period", `${years[0]}–${years.at(-1)}`],
+      ["Transformation", transform === "none" ? "none" : `${label} (${transformCode(transform, base)})`],
+      ["Log scale", log ? "yes (the axis only; the data are unchanged)" : "no"],
+      ["Values", transform === "none" ? "original values" : "transformed values, as shown on the page"],
+    ],
+  });
+  const showTable = chosenDisplay === "table";
+  for (const button of document.querySelectorAll("[data-display]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.display === chosenDisplay));
+  }
+  $("chart").hidden = showTable;
+  $("chart-legend").hidden = true;
+  $("shape-switch").hidden = showTable;
+  for (const button of document.querySelectorAll("[data-shape]")) button.setAttribute("aria-pressed", String(button.dataset.shape === chosenShape));
+  $("data-table").hidden = !showTable;
+  if (showTable) {
+    $("data-table").replaceChildren(timeDataTable(timeTableRows(values, chosen, years, transform, base), chosen, label, years));
+    return;
+  }
+  $("data-table").replaceChildren();
+  $("chart-title").hidden = false;
+  $("chart-title").textContent = `${current.name} over time, ${years[0]}–${years.at(-1)}${transform === "none" ? "" : ` (${label})`}`;
+  renderLegend(lines);
   const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
   setChartHeight("");
   chart.setOption(
     {
       animation: false,
-      legend: { type: "scroll", top: 0 },
-      grid: { left: 8, right: 16, top: transform === "none" ? 40 : 64, bottom: 8, containLabel: true },
+      color: LINE_COLORS,
+      // Флажки и коды на концах линий лежат на холсте; названия стран дублирует легенда под графиком, и график описан для чтения с экрана.
+      aria: { enabled: true },
+      grid: { left: 84, right: look.labels && active.length ? END_LABEL_ROOM : 16, top: 16, bottom: 52, containLabel: false },
       tooltip: {
         trigger: "axis",
         confine: true,
         renderMode: "richText",
         valueFormatter: (v) => (v === null || v === undefined ? "no data" : number.format(v)),
       },
-      xAxis: { type: "category", data: years.map(String), boundaryGap: false },
+      xAxis: { type: "category", data: years.map(String), boundaryGap: false, name: "Year", nameLocation: "middle", nameGap: 30 },
       yAxis: {
         type: log ? "log" : "value",
         scale: !log,
-        name: transform === "none" ? "" : label,
-        nameLocation: "end",
-        nameTextStyle: { align: "left" },
+        ...yTitle(label, $("chart").clientHeight - 64),
         axisLabel: { formatter: axisLabel },
       },
-      series: lines,
+      series,
     },
     { notMerge: true },
   );
 }
 
-function drawComparison(values, chosen, year, start, end) {
-  const average = $("view").value === "average";
-  const sort = $("sort").value;
-  const { rows, empty } = average
-    ? averageRows(values, chosen, start, end, sort)
-    : comparisonRows(values, chosen, year, sort);
-  const length = end - start + 1;
-  if (average) {
-    $("average-note").textContent = `Average over ${start}–${end}: arithmetic mean of the years with data. ` +
-      "Next to each value: years used / years in the period.";
+// Столбец, по которому реально сортируется таблица: скрытый («+» не нажата) или неподходящий для показателя заменяется страной.
+function sortColumn(metrics) {
+  const hidden = !chosenExtra && EXTRA_KEYS.includes(chosenSortCol);
+  return chosenSortCol !== "country" && !hidden && metrics.some((m) => m.key === chosenSortCol) ? chosenSortCol : "country";
+}
+
+function orderStatRows(rows, column, direction) {
+  if (column !== "country") return sortStatRows(rows, column, direction);
+  const byName = [...rows].sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return direction === "desc" ? byName.reverse() : byName;
+}
+
+// Кнопка «+» в шапке таблицы: открывает или закрывает пять столбцов (годы с данными, первый и последний год и значения).
+function extraToggle() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "extra-toggle";
+  button.className = "plus-mini";
+  button.textContent = chosenExtra ? "−" : "+";
+  button.setAttribute("aria-pressed", String(chosenExtra));
+  button.setAttribute("aria-label", chosenExtra ? "Hide extra columns" : "Show more columns");
+  button.title = chosenExtra ? "Hide extra columns" : "Show more columns";
+  button.addEventListener("click", () => {
+    chosenExtra = !chosenExtra;
+    draw();
+  });
+  return button;
+}
+
+// «Статистика за период» («динамика», вкладка Statistics): таблица или диаграмма по странам. Считается по исходным значениям, без преобразований.
+function drawStats(values, chosen, from, to) {
+  const item = current;
+  const years = yearRange(from, to);
+  const options = statOptions(item, values);
+  const metrics = metricsFor(item);
+  const chartMetrics = chartStats(metrics);
+  const metric = chartMetrics.find((m) => m.key === chosenMetric) ?? chartMetrics[0];
+  const rows = chosen.map((country) => ({ country, name: country.name, stats: periodStats(values[country.iso3], years, options) }));
+  const shown = rows.filter((r) => r.stats.n > 0);
+  const asTable = chosenStatView === "table";
+  const column = sortColumn(metrics);
+  const ordered = orderStatRows(rows, column, chosenSortDir);
+
+  for (const id of ["transform-excluded", "log-note", "trend-note"]) $(id).textContent = "";
+  $("unit").textContent = item.unit;
+  showSummary(shown.length, rows.filter((r) => r.stats.n === 0).map((r) => r.name), `No data for ${from}–${to}`);
+
+  $("stats-controls").hidden = false;
+  for (const button of document.querySelectorAll("[data-statview]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.statview === chosenStatView));
   }
-  showSummary(rows.length, empty, average ? `Not enough data (fewer than half of ${length} years)` : `No data for ${year}`);
-  drawBars(chart, $("chart"), rows, average ? length : null);
-  const [from, to] = average ? [start, end] : [year, year];
-  $("stats-table").replaceChildren(compareTables(current, rows, average ? length : null));
-  setExport("explorer-compare.csv", [current], () => csvRowsCompare([current], [values], chosen, from, to, sort, average));
+  // «Show» нужен только диаграмме; у таблицы вместо него сортировка (столбец и направление).
+  $("metric").replaceChildren(...chartMetrics.map((m) => option(m.key, m.short)));
+  $("metric").value = metric.key;
+  $("metric-label").hidden = asTable;
+  const visible = metrics.filter((m) => chosenExtra || !EXTRA_KEYS.includes(m.key));
+  $("sortcol").replaceChildren(option("country", "Country"), ...visible.map((m) => option(m.key, m.label.replace(/ \([^)]*\)$/, ""))));
+  $("sortcol").value = column;
+  $("sort-group").hidden = !asTable;
+  $("sortdir").value = chosenSortDir;
+
+  const notes = statsNotes({ ...options, from, to, transformed: chosenTransform !== "none" }); // для листа Notes в Excel
+  const summary = summarizeAcross(shown.map((r) => r.stats), metrics);
+  const csv = statsCsv(item, ordered.map((r) => r.country), ordered.map((r) => r.stats), metrics, from, to, summary, shown.length);
+  setExport("explorer-statistics.csv", [item], () => csv.rows, csv.columns, {
+    table: () => statsSheetTable(item, ordered.map((r) => r.country), ordered.map((r) => r.stats), metrics, from, to, summary, shown.length),
+    settings: () => [
+      ["Mode", "Time series"], ["View", "Statistics"], ["Indicator", item.name], ["Unit", item.unit],
+      ["Countries", chosen.map((c) => c.name).join(", ")], ["Period", `${from}–${to}`],
+      ["Values", "original values (no transformation)"], ["Statistics", notes.join(" ")],
+      ["Summary", summaryTitle(shown.length, from, to)],
+    ],
+  });
+
+  $("chart").hidden = asTable;
+  $("data-table").hidden = !asTable;
+  if (!asTable) {
+    $("data-table").replaceChildren();
+    $("chart-title").hidden = false;
+    $("chart-title").textContent = `${metric.short} by country, ${item.name}, ${from}–${to}`;
+    const bars = sortStatRows(rows, metric.key, "desc").map((r) => ({ name: r.name, value: r.stats[metric.key], years: null }));
+    drawBars(chart, $("chart"), bars, null, chartTitle(metric, item.unit, from, to), sampleLine(metric.key, summary[metric.key]));
+    return;
+  }
+  // На странице колонки с годами и первым/последним значением скрыты, пока не нажата «+» (она в шапке таблицы); CSV и Excel берут все колонки.
+  const body = ordered.map((r) => ({ cells: [r.name, ...visible.map((m) => formatMetric(m, r.stats))] }));
+  const total = SUMMARY_ROWS.map(([row, label]) => ({ cells: [label, ...visible.map((m) => formatSummary(m, summary[m.key], row))], total: true }));
+  const head = (m) => ({ text: m.label, unit: metricUnit(m, item.unit), title: m.full ?? m.label });
+  const block = tableBlock(`Statistics by country, ${item.name}, ${from}–${to}`, ["Country", ...visible.map(head)], body, { wide: true, flags: true, plus: extraToggle() });
+  const second = tableBlock(summaryTitle(shown.length, from, to), ["Statistic", ...visible.map(head)], total, { wide: true });
+  $("data-table").replaceChildren(block, second);
+}
+
+function compareSettings(items, chosen, from, to, average, metric = null) {
+  return [
+    ["Mode", "Compare countries"], ["Indicators", items.map((i) => `${i.name} (${metric ? metricUnit(metric, i.unit) : i.unit})`).join("; ")],
+    ["Countries", chosen.map((c) => c.name).join(", ")],
+    [average || metric ? "Period" : "Year", average || metric ? `${from}–${to}` : String(from)],
+    ["Statistic", metric ? `${metric.label}, calculated over the years with data in each country; where it cannot be calculated the cell is empty` : ""],
+    ["Averaging", average ? "arithmetic mean of the years with data; a country needs data for at least half of the years" : ""],
+  ];
+}
+
+// Подпись оси значений: единица из метаданных и год или период.
+function barTitle(item, average, year, start, end) {
+  return `${item.unit}, ${average ? `average ${start}–${end}` : year}`;
 }
 
 // length — число лет периода для среднего, null для одного года.
-function drawBars(target, box, rows, length) {
+function drawBars(target, box, rows, length, valueTitle, reference = null) {
   const narrow = box.clientWidth < 500;
   // На узком экране «5/6» переносится под значение, иначе подпись не помещается.
   const gap = narrow ? "\n" : " ";
+  // Пометки «годы использовано / годы периода» на столбцах скрыты по умолчанию (включаются кнопкой «+» в таблице, адрес used=1); в подсказке они есть всегда.
+  const marks = Boolean(length) && chosenUsed;
   const label = (row) => {
     const text = row.value === null ? "no data" : formatValue(row.value);
-    return length ? `${text}${gap}(${row.years}/${length})` : text;
+    return marks ? `${text}${gap}(${row.years}/${length})` : text;
   };
-  box.style.height = `${rows.length ? rows.length * (length && narrow ? 36 : 28) + 50 : 0}px`;
+  box.style.height = `${rows.length ? rows.length * (marks && narrow ? 36 : 28) + 78 : 0}px`;
   target.resize();
   const labelWidth = narrow ? 110 : 170;
   const negative = rows.some((r) => r.value < 0);
   // Пометка «no data» стоит справа от нуля, ей тоже нужно место.
   const positive = rows.some((r) => r.value > 0 || r.value === null);
   // Запас по краям, чтобы подпись значения не вылезала за график и не наезжала на названия.
-  const plot = Math.max(box.clientWidth - labelWidth - 32, 100);
+  const plot = Math.max(box.clientWidth - labelWidth - 56, 100);
   const text = Math.max(0, ...rows.map((r) => Math.max(...label(r).split("\n").map((line) => line.length)))) * 7 + 8; // ширина подписи, px
   const share = Math.min(text / plot, 0.4);
   // Размах считаем от нуля: ось всегда включает его.
@@ -742,22 +1216,33 @@ function drawBars(target, box, rows, length) {
   target.setOption(
     {
       animation: false,
-      grid: { left: labelWidth + 16, right: 16, top: 8, bottom: 28 },
+      grid: { left: labelWidth + 40, right: 16, top: 8, bottom: 52 },
       tooltip: {
         trigger: "item",
         confine: true,
         renderMode: "richText",
-        formatter: (item) => `${item.name}: ${label(rows[item.dataIndex])}`,
+        formatter: (item) => {
+          const row = rows[item.dataIndex];
+          return `${item.name}: ${label(row)}${length && row.years !== null && row.years !== undefined ? `\n(${row.years} of ${length} years used)` : ""}`;
+        },
       },
       xAxis: {
         type: "value",
         min: negative ? (v) => Math.min(v.min, 0) - room(v) : 0,
         max: positive ? (v) => Math.max(v.max, 0) + room(v) || 1 : 0,
         splitNumber: narrow ? 3 : 5,
+        name: valueTitle,
+        nameLocation: "middle",
+        nameGap: 30,
+        nameTextStyle: { width: plot, overflow: "truncate" },
         axisLabel: { formatter: axisLabel, showMinLabel: !negative, showMaxLabel: !positive, hideOverlap: true },
       },
       yAxis: {
         type: "category",
+        name: "Country",
+        nameLocation: "middle",
+        nameRotate: 90,
+        nameGap: labelWidth + 12,
         inverse: true,
         data: rows.map((r) => r.name),
         axisLine: { onZero: false },
@@ -773,64 +1258,263 @@ function drawBars(target, box, rows, length) {
           label: { position: r.value < 0 ? "left" : "right", ...(r.value === null && { color: "#8a929b" }) },
         })),
         label: { show: true, formatter: (item) => label(rows[item.dataIndex]) },
+        // Линия «по выборке»: тонкий красный пунктир без подписи и числа (число есть в сводной таблице, смысл — в справке).
+        ...(reference && {
+          markLine: {
+            silent: true, symbol: "none", animation: false,
+            lineStyle: { color: "#d97a85", type: "dashed", width: 1 },
+            label: { show: false },
+            data: [{ xAxis: reference.value }],
+          },
+        }),
       }],
     },
     { notMerge: true },
   );
 }
 
-function yearNote(year, start, end, common, average) {
-  const what = average ? `Period ${start}–${end}` : `Year ${year}`;
-  const chosenByUser = average ? chosenPeriod : chosenYear;
-  const none = "No year has enough data for all selected indicators";
-  if (chosenByUser) return `${what}: chosen by you or taken from the link.${common === null ? ` ${none}.` : ""}`;
-  if (common === null) return `${what}: ${none.toLowerCase()}, so the default year of the first indicator is used.`;
-  const why = "the latest year with enough data for all selected indicators";
-  return average ? `${what}: ends in ${common}, ${why}.` : `${what}: ${why}.`;
+// Порядок стран в таблице статистики «Сравнения»: по названию страны или по значению показателя (страны без значения в конце).
+function orderIndexes(panels, items, column, direction) {
+  const names = panels[0].map((row) => row.name);
+  const index = names.map((_, r) => r);
+  const col = items.findIndex((item) => item.code === column);
+  if (col < 0) {
+    index.sort((a, b) => names[a].localeCompare(names[b], "en"));
+    return direction === "desc" ? index.reverse() : index;
+  }
+  const value = (r) => panels[col][r].value;
+  return index.sort((a, b) => {
+    if (value(a) === null || value(b) === null) return (value(a) === null) - (value(b) === null) || names[a].localeCompare(names[b], "en");
+    return (direction === "desc" ? value(b) - value(a) : value(a) - value(b)) || names[a].localeCompare(names[b], "en");
+  });
 }
 
+// «Сравнение»: три вкладки результата — Chart (столбцы, с лимитами), Table (без ограничений), Statistics (статистика за период).
 function drawPanels(codes, valuesList, chosen, year, start, end, common) {
   const average = $("view").value === "average";
   const [from, to] = average ? [start, end] : [year, year];
   const length = to - from + 1;
-  $("year-note").textContent = yearNote(year, start, end, common, average) + (average
-    ? " Values are the arithmetic mean of the years with data; (5/6) means years used / years in the period." +
-      " A country needs at least half of the years."
-    : "");
+  const whenShort = average ? `${from}–${to}` : String(from);
+  $("year-note").textContent = codes.length > 1 && common === null
+    ? "No year has enough data for all selected indicators, so the default year of the first indicator is used."
+    : "";
   const items = codes.map((code) => indicators.find((x) => x.code === code));
-  setExport("explorer-compare.csv", items, () => csvRowsCompare(items, valuesList, chosen, from, to, $("sort").value, average));
+  $("multi-title-text").textContent = items.length === 1 ? items[0].name : "Selected indicators";
+  $("multi-title-info").replaceChildren(infoButton(items));
+  const years = yearRange(from, to);
+  // Показатель без единого наблюдения среди выбранных стран и периода: предупреждение; в лимит и на графики он не входит.
+  const unitsOf = items.map((item) => item.unit); // график и таблица показывают значения, не статистику
+  const { drawn, empty, thin } = chartIndicators(items, valuesList, chosen, years, unitsOf);
+  const limit = barLimitMessage(chosen.length, drawn.length);
+  // Без выбора пользователя при превышении лимита сразу открывается таблица; если пользователь сам нажал Chart, он видит предупреждение.
+  const form = chosenForm ?? (limit ? "table" : "chart");
+  shownForm = form;
+  const stats = form === "stats";
+  for (const button of document.querySelectorAll("[data-form]")) button.setAttribute("aria-pressed", String(button.dataset.form === form));
+  $("sort-label").hidden = stats;
+  $("stat-label").hidden = !stats;
+  $("csort-group").hidden = !stats;
+  // Одно предупреждение со значком «!» над графиком (только на вкладке Chart): показатели без данных среди выбранных стран и показатели, для которых не определена z-оценка.
+  const skipped = chosen.length && form === "chart" ? [...empty.map((i) => ({ i, reason: "" })), ...thin.map((i) => ({ i, reason: "fewer than 2 countries with data" }))] : [];
+  $("multi-warnings").replaceChildren(...(skipped.length ? [(() => {
+    const note = document.createElement("li");
+    note.append("No observations for ");
+    skipped.forEach(({ i, reason }, k) => {
+      if (k) note.append("; ");
+      note.append(foldedName(items[i].name, null, COMPARE_NAME_LIMIT), ...(reason ? [` (${reason})`] : []));
+    });
+    note.append(` among the selected countries in ${whenShort}. Not shown on the chart.`);
+    return note;
+  })()] : []));
+  $("multi-message").className = "";
   $("multi-message").textContent = chosen.length ? "" : "Select at least one country.";
+  $("panel-main").replaceChildren();
+  $("panel-each").replaceChildren();
   if (!chosen.length) return;
+  if (stats && !average) {
+    // Статистика нужна период, а не один год: ничего не считаем, выгрузки нет.
+    $("multi-message").textContent = "Choose a period to see statistics: set View to Period average.";
+    $("multi-message").className = "warn";
+    $("export").hidden = true;
+    return;
+  }
+  const metric = stats ? compareStat($("stat").value) : null;
+  const when = `${from}–${to}`;
+  let panels = stats
+    ? alignedStatRows(valuesList, items, chosen, years, metric.key, "name")
+    : alignedRows(valuesList, chosen, from, to, $("sort").value);
+  const column = items.some((item) => item.code === chosenSortCol) ? chosenSortCol : "country";
+  if (stats) {
+    const order = orderIndexes(panels, items, column, chosenSortDir);
+    panels = panels.map((panel) => order.map((r) => panel[r]));
+    $("csortcol").replaceChildren(option("country", "Country"), ...items.map((item) => option(item.code, item.name)));
+    $("csortcol").value = column;
+    $("csortdir").value = chosenSortDir;
+  }
+  const unitOf = (item) => (metric ? metricUnit(metric, item.unit) : item.unit);
+  const valueText = (row) => (row.value === null ? "—" : metric ? formatMetric(metric, { [metric.key]: row.value }) : formatCoordinate(row.value));
+  const kind = metric ? metric.label : average ? "Period average" : "Value";
 
-  const panels = alignedRows(valuesList, chosen, from, to, $("sort").value);
+  // Таблица со статистикой по выбранным странам есть только на вкладке Statistics (и в её CSV и Excel).
+  const across = stats ? acrossStats(items, panels, unitOf) : null;
+  const block = across ? acrossBlock(across, when) : null;
+  const csv = stats ? compareStatsCsv(items, panels, chosen, from, to, metric) : null;
+  $("export").hidden = false;
+  setExport("explorer-compare.csv", items, () => {
+    const base = csv ? csv.rows : csvRowsCompare(items, valuesList, chosen, from, to, $("sort").value, average);
+    return across ? [...base, ...acrossCsvRows(across, when)] : base;
+  }, csv?.columns, {
+    table: () => {
+      const table = stats ? compareStatsSheetTable(items, panels, metric, from, to) : compareSheetTable(items, valuesList, chosen, from, to, $("sort").value, average);
+      return block ? withAcross(table, block) : table;
+    },
+    settings: () => [...compareSettings(items, chosen, from, to, average, metric), ["Tab", stats ? "Statistics" : form === "table" ? "Table" : "Chart"], ...(block ? [["Statistics across the selected countries", block.title]] : [])],
+  });
+
+  if (stats) {
+    const head = ["Country", ...items.map((item) => ({ text: item.name, unit: unitOf(item), title: item.name }))];
+    const rows = panels[0].map((row, r) => ({ cells: [row.name, ...panels.map((panel) => valueText(panel[r]))] }));
+    $("panel-main").append(
+      tableBlock(`${metric.label} by country, ${when}`, head, rows, { wide: true, flags: true, limit: COMPARE_NAME_LIMIT }),
+      tableBlock(acrossTitle(when), ["Indicator", "Unit", ...ACROSS_COLUMNS.map(([, label]) => label)],
+        across.map(({ item, unit, stats: s }) => ({ cells: [item.name, unit, ...ACROSS_COLUMNS.map(([key]) => formatAcross(key, s[key]))] })), { wide: true, limit: COMPARE_NAME_LIMIT }),
+    );
+    return;
+  }
+
+  if (form === "table") {
+    // Страны в строках, показатели в столбцах. Годы с данными («5/6») скрыты, пока не нажата «+» над таблицей; в CSV и Excel они есть всегда.
+    const used = average && chosenUsed;
+    const head = ["Country", ...items.flatMap((item) => [{ text: item.name, unit: item.unit, title: item.name }, ...(used ? ["Years used"] : [])])];
+    const rows = panels[0].map((row, r) => ({
+      cells: [row.name, ...panels.flatMap((panel) => [valueText(panel[r]), ...(used ? [`${panel[r].years}/${length}`] : [])])],
+    }));
+    const title = `${kind} by country, ${whenShort} (${chosen.length} ${chosen.length === 1 ? "country" : "countries"}, ${items.length} ${items.length === 1 ? "indicator" : "indicators"})`;
+    $("panel-main").append(tableBlock(title, head, rows, { wide: true, flags: true, plus: average ? usedToggle() : null, plusAt: 1, limit: COMPARE_NAME_LIMIT }));
+    return;
+  }
+
+  if (limit) {
+    $("multi-message").textContent = limit;
+    $("multi-message").className = "warn";
+    return;
+  }
   const text = (tag, content, className = "") => {
     const node = document.createElement(tag);
     node.textContent = content;
     node.className = className;
     return node;
   };
-  codes.forEach((code, i) => {
-    const item = indicators.find((x) => x.code === code);
-    const section = document.createElement("section");
-    section.className = "panel";
+  const section = (title, box, ...more) => {
+    const node = document.createElement("section");
+    node.className = "panel";
+    node.append(text("h3", title, "result-title"), ...more, box);
+    return node;
+  };
+  // Единая строка «No data: …» под графиком: страны без значения (в группе — с показателями, которых нет).
+  const missing = (rows) => rows.filter((r) => r.value === null).map((r) => r.name);
+  const panelFor = (i, box, target) => drawBars(target, box, panels[i], average ? length : null,
+    barTitle(items[i], average, year, start, end));
+  if (drawn.length === 1) {
+    // Один показатель: один большой график на всё место.
+    const i = drawn[0];
     const box = document.createElement("div");
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    meta.append(factList(item), text("p", availability(item)));
-    const shown = panels[i].filter((r) => r.value !== null).length;
-    section.append(
-      text("h2", item.name),
-      text("p", `Unit: ${item.unit}`),
-      text("p", `Countries with data: ${shown} of ${chosen.length} selected`),
-      box,
-      compareTables(item, panels[i], average ? length : null),
-      meta,
-    );
-    $("panels").append(section);
-    const panelChart = echarts.init(box);
-    panelCharts.push(panelChart);
-    drawBars(panelChart, box, panels[i], average ? length : null);
+    $("panel-main").append(section(`${kind} by country, ${items[i].name}, ${whenShort}`, box));
+    const target = echarts.init(box);
+    panelCharts.push(target);
+    panelFor(i, box, target);
+    $("panel-main").append(text("p", noDataLine(missing(panels[i])), "no-data-line"));
+    return;
+  }
+  if (!drawn.length) return;
+  // Несколько показателей: сверху один график «страны × показатели» на всю ширину, ниже графики по каждому показателю, по два в ряд.
+  const sameUnit = sameUnits(drawn.map((i) => unitOf(items[i])));
+  const groupBox = document.createElement("div");
+  const legend = document.createElement("ul");
+  legend.className = "legend indicators";
+  legend.setAttribute("aria-label", "Indicators on the chart");
+  drawn.forEach((i, k) => {
+    const item = document.createElement("li");
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.style.background = LINE_COLORS[k % LINE_COLORS.length];
+    item.append(swatch, items[i].name);
+    legend.append(item);
   });
+  const title = `${sameUnit ? kind : `${kind} as z-scores`} by country, ${drawn.length} indicators, ${whenShort}`;
+  $("panel-main").append(section(title, groupBox, legend));
+  const groupChart = echarts.init(groupBox);
+  panelCharts.push(groupChart);
+  drawGroupedBars(groupChart, groupBox, drawn.map((i) => items[i]), drawn.map((i) => panels[i]), unitOf, metric, sameUnit);
+  const groupMissing = panels[0].flatMap((row, r) => {
+    const lacking = drawn.filter((i) => panels[i][r].value === null);
+    if (!lacking.length) return [];
+    return [lacking.length === drawn.length ? row.name : `${row.name}: ${lacking.map((i) => items[i].name).join(", ")}`];
+  });
+  $("panel-main").append(text("p", noDataLine(groupMissing, "; "), "no-data-line"));
+  drawn.forEach((i) => {
+    const box = document.createElement("div");
+    $("panel-each").append(section(`${kind} by country, ${items[i].name}, ${whenShort}`, box, text("p", `Unit: ${unitOf(items[i])}`)));
+    const target = echarts.init(box);
+    panelCharts.push(target);
+    panelFor(i, box, target);
+    $("panel-each").lastChild.append(text("p", noDataLine(missing(panels[i])), "no-data-line"));
+  });
+}
+
+// Кнопка «+» в шапке таблицы «Сравнения»: показывает или скрывает пометки «годы использовано / годы периода».
+function usedToggle() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.id = "used-toggle";
+  button.className = "plus-mini";
+  button.textContent = chosenUsed ? "−" : "+";
+  button.setAttribute("aria-pressed", String(chosenUsed));
+  button.setAttribute("aria-label", chosenUsed ? "Hide extra columns (years used)" : "Show more columns (years used out of the years in the period)");
+  button.title = chosenUsed ? "Hide extra columns" : "Show more columns";
+  button.addEventListener("click", () => {
+    chosenUsed = !chosenUsed;
+    draw();
+  });
+  return button;
+}
+
+// Сгруппированные столбцы «страны × показатели». Одинаковые единицы — исходные значения; разные — z-оценки по выбранным странам.
+// Легенда (ключ цветов) — списком под заголовком, рядами; в самом графике её нет.
+function drawGroupedBars(target, box, items, panels, unitOf, metric, sameUnit) {
+  const names = panels[0].map((row) => row.name);
+  const plotted = panels.map((panel) => (sameUnit ? panel.map((row) => row.value) : zScores(panel.map((row) => row.value))));
+  const barHeight = 12;
+  box.style.height = `${names.length * (items.length * barHeight + 14) + 100}px`;
+  target.resize();
+  // Подпись оси прямо говорит, что показано: исходные значения (единица общая) или z-оценки (единицы разные).
+  const title = sameUnit
+    ? `Original values (the same unit for all indicators): ${metric ? `${metric.label}, ` : ""}${unitOf(items[0])}`
+    : `z-scores across the selected countries (the indicators have different units)`;
+  target.setOption(
+    {
+      animation: false,
+      aria: { enabled: true },
+      color: LINE_COLORS,
+      grid: { left: 168, right: 24, top: 12, bottom: 64 },
+      tooltip: {
+        trigger: "item", confine: true, renderMode: "richText",
+        formatter: (info) => {
+          const row = panels[info.seriesIndex][info.dataIndex];
+          const raw = row.value === null ? "no data" : `${formatCoordinate(row.value)} ${unitOf(items[info.seriesIndex])}`;
+          const z = sameUnit || row.value === null ? "" : plotted[info.seriesIndex][info.dataIndex] === null ? " (z-score not defined)" : ` (z = ${formatStat(plotted[info.seriesIndex][info.dataIndex])})`;
+          return `${row.name}\n${items[info.seriesIndex].name}: ${raw}${z}`;
+        },
+      },
+      xAxis: { type: "value", name: title, nameLocation: "middle", nameGap: 32, axisLabel: { formatter: axisLabel, hideOverlap: true }, nameTextStyle: { width: Math.max(box.clientWidth - 200, 120), overflow: "break" } },
+      yAxis: { type: "category", inverse: true, data: names, name: "Country", nameLocation: "middle", nameRotate: 90, nameGap: 148, axisTick: { show: false }, axisLabel: { interval: 0, width: 130, overflow: "break" } },
+      series: items.map((item, i) => ({
+        name: item.name, type: "bar", barMaxWidth: barHeight, data: plotted[i].map((v) => v ?? 0),
+        itemStyle: { color: LINE_COLORS[i % LINE_COLORS.length] },
+      })),
+    },
+    { notMerge: true },
+  );
 }
 
 function showError(error) {
@@ -839,6 +1523,8 @@ function showError(error) {
 
 async function start() {
   [indicators, countries] = await Promise.all([load("data/indicators.json"), load("data/countries.json")]);
+  // Общее окошко «How to read this page»: блок зависит от режима и от того, показана ли статистика за период.
+  bindHelpButton($("help-button"), helpContext);
   const state = readState(location.search, indicators.map((i) => i.code), countries.map((c) => c.iso3));
   // В «связи» без countries в адресе подсветки нет: все точки одинаковые. В других режимах — страны по умолчанию.
   if (state.countries || state.mode === "relation") {
@@ -847,17 +1533,37 @@ async function start() {
   }
   mode = state.mode;
   chosenYear = state.year;
-  chosenView = state.view;
+  chosenDisplay = mode === "time" && ["table", "stats"].includes(state.view) ? state.view : "chart";
+  chosenTrend = state.trend ?? false;
+  chosenMean = state.mean ?? false;
+  chosenValue = state.value ?? true;
+  chosenShape = state.shape ?? "lines";
+  chosenExtra = state.extra ?? false;
+  chosenSortCol = state.sortcol ?? "country";
+  chosenSortDir = state.sortdir ?? "asc";
+  chosenForm = state.form ?? null;
+  chosenUsed = state.used ?? false;
+  chosenMedian = state.median ?? false;
+  chosenMetric = state.metric ?? null;
+  chosenStatView = state.statview ?? "table";
+  nameToIso = new Map(countries.map((c) => [c.name, c.iso3]));
+  chosenView = mode === "time" ? null : state.view;
+  chosenScope = state.scope ?? "all";
+  chosenZero = state.zero ?? false;
+  $("zero-axis").checked = chosenZero;
   chosenTransform = state.transform;
   chosenBase = state.base;
   chosenScale = state.scale;
   chosenAvg = state.avg ?? "common";
   $("avg").value = chosenAvg;
-  $("view").value = state.view ?? "single";
+  $("view").value = chosenView ?? "single";
   if (state.start && state.end && state.start <= state.end) chosenPeriod = [state.start, state.end];
   $("sort").value = state.sort ?? "desc";
+  $("sortfield").value = $("sort").value.startsWith("name") ? "name" : "value";
+  $("sortorder").value = $("sort").value === "asc" || $("sort").value === "name" ? "asc" : "desc";
   renderCountries();
-  const initial = state.indicators ?? [DEFAULT_INDICATOR];
+  // Сравнение без показателя в адресе открывается пустым: показатель выбирает пользователь.
+  const initial = state.indicators ?? (mode === "compare" ? [] : [DEFAULT_INDICATOR]);
   setPicked(mode === "relation" ? withRelationPair(initial) : initial, state);
 
   // На узком экране настройки свёрнуты, на широком всегда открыты.
@@ -870,29 +1576,111 @@ async function start() {
   // Прокручиваем только сам список к выбранному показателю.
   const checked = $("indicator").querySelector("input:checked");
   const list = $("indicator");
-  list.scrollTop = checked.parentElement.getBoundingClientRect().top - list.getBoundingClientRect().top - 60;
+  if (checked) list.scrollTop = checked.parentElement.getBoundingClientRect().top - list.getBoundingClientRect().top - 60;
 
   $("indicator-search").addEventListener("input", renderIndicators);
   $("country-search").addEventListener("input", renderCountries);
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.addEventListener("click", () => {
       mode = button.dataset.mode;
+      // Остальные режимы без показателя не работают: после пустого сравнения берётся показатель по умолчанию.
+      if (mode !== "compare" && !picked.length) picked = [DEFAULT_INDICATOR];
       if (mode === "relation") {
         picked = withRelationPair(picked);
         return setPicked(picked);
       }
+      if (current?.code !== picked[0]) return setPicked(picked);
       renderIndicators();
       draw();
     });
   }
   $("download").addEventListener("click", download);
+  $("download-xlsx").addEventListener("click", downloadExcel);
+  for (const button of document.querySelectorAll("[data-display]")) {
+    button.addEventListener("click", () => {
+      chosenDisplay = button.dataset.display;
+      draw();
+    });
+  }
+  for (const button of document.querySelectorAll("[data-statview]")) {
+    button.addEventListener("click", () => {
+      chosenStatView = button.dataset.statview;
+      draw();
+    });
+  }
+  $("metric").addEventListener("change", () => {
+    chosenMetric = $("metric").value;
+    draw();
+  });
+  for (const button of document.querySelectorAll("[data-shape]")) {
+    button.addEventListener("click", () => {
+      chosenShape = button.dataset.shape;
+      draw();
+    });
+  }
+  for (const [id, set] of [["value-line", (on) => { chosenValue = on; }], ["mean-line", (on) => { chosenMean = on; }], ["median-line", (on) => { chosenMedian = on; }]]) {
+    $(id).addEventListener("change", () => {
+      set($(id).checked);
+      draw();
+    });
+  }
+  $("sortcol").addEventListener("change", () => {
+    chosenSortCol = $("sortcol").value;
+    draw();
+  });
+  $("sortdir").addEventListener("change", () => {
+    chosenSortDir = $("sortdir").value;
+    draw();
+  });
+  $("trend").addEventListener("change", () => {
+    chosenTrend = $("trend").checked;
+    draw();
+  });
+  for (const button of document.querySelectorAll("[data-scope]")) {
+    button.addEventListener("click", () => {
+      chosenScope = button.dataset.scope;
+      draw();
+    });
+  }
+  $("zero-axis").addEventListener("change", () => {
+    chosenZero = $("zero-axis").checked;
+    draw();
+  });
   $("axis-x").addEventListener("change", () => setAxes($("axis-x").value, picked[1]));
   $("axis-y").addEventListener("change", () => setAxes(picked[0], $("axis-y").value));
   $("year").addEventListener("change", () => {
     chosenYear = Number($("year").value);
     draw();
   });
-  $("sort").addEventListener("change", draw);
+  // Сортировка в «сравнении» (Chart и Table): «Sort by» (Value / Name) и направление — два списка; в адресе одно значение sort (desc, asc, name, namedesc).
+  const readSort = () => {
+    const order = $("sortorder").value;
+    $("sort").value = $("sortfield").value === "value" ? order : order === "desc" ? "namedesc" : "name";
+    draw();
+  };
+  $("sortfield").addEventListener("change", readSort);
+  $("sortorder").addEventListener("change", readSort);
+  $("csortcol").addEventListener("change", () => {
+    chosenSortCol = $("csortcol").value;
+    draw();
+  });
+  $("csortdir").addEventListener("change", () => {
+    chosenSortDir = $("csortdir").value;
+    draw();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && $("nodata-hint").textContent) hideHint();
+  });
+  for (const button of document.querySelectorAll("[data-form]")) {
+    button.addEventListener("click", () => {
+      chosenForm = button.dataset.form;
+      draw();
+    });
+  }
+  $("stat").addEventListener("change", () => {
+    chosenMetric = $("stat").value;
+    draw();
+  });
   $("transform").addEventListener("change", () => {
     chosenTransform = $("transform").value;
     draw();
@@ -953,7 +1741,7 @@ async function start() {
     width = result.clientWidth;
     chart.resize();
     scatter?.resize();
-    if (mode === "compare") draw();
+    if (mode === "compare" || (mode === "time" && chosenDisplay === "stats")) draw();
   }).observe(result);
 }
 

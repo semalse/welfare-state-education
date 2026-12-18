@@ -12,7 +12,6 @@
     <nav aria-label="Site">
       <a href="index.html">Home</a>
       <a href="explorer.html">Explorer</a>
-      <a href="analyses.html">Analyses</a>
       <a href="methodology.html" aria-current="page">Methodology</a>
       <a href="sources.html">Sources</a>
       <a href="about.html">About</a>
@@ -24,13 +23,20 @@
 
     <h2 id="modes">Modes and observations</h2>
     <ul>
-      <li><strong>Time series:</strong> one line per country. Each point is one country in one year.</li>
-      <li><strong>Compare countries:</strong> one bar per country, for one year or a period average. Up to 4 indicators, each in its own panel.</li>
+      <li><strong>Time series:</strong> one line per country. Each point is one country in one year.
+        The same data can be shown as a Chart, as a Table (years in rows, countries in columns; a dash means no value) or as
+        <a href="#period-statistics">Statistics</a>.</li>
+      <li><strong>Compare countries:</strong> one bar per country, for one year, a period average or a <a href="#period-statistics">statistic of a period</a>
+        (on the Statistics tab: Mean by default; Median, SD, Min, Max, First, Last, Change, Change %, Average change per year, CAGR or Trend slope, calculated as on the Statistics page).
+        Three tabs above the result: <em>Chart</em>, <em>Table</em> and <em>Statistics</em>. <em>Table</em> has one row per country and one column per indicator, with no limit on the number of countries or indicators.
+        <em>Chart</em> shows one grouped chart (countries × indicators) and, below it, a separate chart for each indicator, for up to 12 countries and 6 indicators.
+        If the indicators have the same unit the grouped chart shows original values; if the units differ it shows z-scores across the selected countries (marked on the chart).
+        The page opens empty until you choose an indicator.</li>
       <li><strong>Relationship:</strong> one point per country. The observation is a country, not a country-year.</li>
     </ul>
     <p>Default years. In Compare countries, it is the latest year that has at least 80% as many countries as the fullest year.
       With several indicators, the latest year that passes this test for all of them is used; if there is none, the default year of the first one.
-      In Relationship, it is the latest year with at least 30 countries having both indicators; if there is none, the year with the most countries.</p>
+      In Relationship, it is the latest year with at least 25 countries having both indicators; if there is none, the year with the most countries.</p>
 
     <h2 id="missing">Missing data</h2>
     <p>A missing value is never turned into zero. It stays a gap in a line, or the country is listed as having no data.
@@ -56,29 +62,107 @@
     <ul>
       <li><strong>Index (base year = 100):</strong> value ÷ value in the base year × 100. A country with no value, zero or a
         negative value in the base year is left out and listed.</li>
-      <li><strong>Annual change, %:</strong> (value ÷ previous year's value − 1) × 100. This is a <em>relative</em> change for every
+      <li><strong>Change vs previous year, %:</strong> (value ÷ previous year's value − 1) × 100. This is a <em>relative</em> change for every
         indicator, including shares: from 2% to 3% is +50%, not +1 percentage point. It needs two neighbouring years and a
         previous value above zero. Otherwise there is a gap.</li>
-      <li><strong>Log scale:</strong> changes the axis only, not the data. Values of zero or below are not shown. It cannot be used with annual change.</li>
+      <li><strong>Change vs previous year (absolute):</strong> value − previous year's value, in the unit of the indicator.
+        It needs two neighbouring years that both have a value. If the previous year is missing, nothing is calculated across the gap.
+        The first year of a series has no value.</li>
+      <li><strong>Log scale:</strong> changes the axis only, not the data. Values of zero or below are not shown. It cannot be used with the change vs previous year.</li>
     </ul>
-    <p>All three are switched off for ordinal scales and for indicators that have negative values.</p>
+    <p>Index, percent change and log scale are switched off for ordinal scales and for indicators that have negative values.
+      The absolute change is switched off for ordinal scales only.</p>
+
+    <h2 id="trend">Trend line</h2>
+    <p>In Time series you can switch on a dashed trend line for each country. It is a straight line fitted by ordinary least squares
+      to the plotted values of that country against the year. The tooltip calls it “linear trend (least squares)” and shows the slope per year.</p>
+    <ul>
+      <li>It needs at least 5 years with data in the period shown. Years without data are skipped, and the line is drawn only between the first
+        and the last year with data. Countries with fewer years get no trend line and are listed under the chart.</li>
+      <li>With a transformation switched on, the line is fitted to the transformed values you see. It is not available on a log scale.</li>
+      <li>The line describes the plotted values. It is not a forecast, and no p-value or other significance test is calculated.</li>
+    </ul>
 
     <h2 id="statistics">Statistics in the tables</h2>
     <p>n, mean, median, standard deviation (sample, divisor n − 1; not shown if n is below 2), minimum and maximum.
       Missing values are not used. For ordinal scales (Level, Coord, gov_party; values 1–5) only n, median, minimum and maximum are shown.</p>
+
+    <h2 id="period-statistics">Period statistics</h2>
+    <p>The Statistics view of Time series describes one indicator for the selected countries over
+      the chosen period (in Compare countries the same statistics can be chosen for the values by country; see below). They always use the <strong>original values</strong>, even if a transformation is switched on. Only years with data are used;
+      gaps are not filled. A dash means the value cannot be calculated; it is never zero.</p>
+    <ul>
+      <li><strong>Years with data; first and last year with data and their values.</strong> The two ends are taken for each country separately.</li>
+      <li><strong>Mean, median, minimum and maximum</strong> (with its year; the earliest year if values are equal) and the sample standard deviation (divisor n − 1, at least 2 years).</li>
+      <li><strong>Absolute change</strong> = last value − first value. <strong>Change, %</strong> = (last ÷ first − 1) × 100, only if the first value is above zero and the indicator has no negative values.
+        <strong>Average change per year</strong> = absolute change ÷ the number of years between the first and the last year with data (not the number of observations).</li>
+      <li><strong>CAGR</strong> (compound annual growth rate) = ((last ÷ first)<sup>1 ÷ years between</sup> − 1) × 100. It is calculated only if both end values are above zero; otherwise it is a dash.</li>
+      <li><strong>Trend slope per year:</strong> the slope of a linear trend (least squares) over the years with data, at least 5 years, no significance test.</li>
+      <li><strong>No sum over years.</strong> The indicators on the site are levels (shares, rates, indexes, per-person values, population), not flows that add up over time,
+        so a sum of their yearly values would have no useful meaning and is not shown.</li>
+      <li><strong>Ordinal scales (1–5)</strong> show only the number of years, the end values, the median, the minimum and the maximum.</li>
+    </ul>
+    <p>A second table, <em>Summary across the selected countries</em>, summarizes the countries with data: the mean, median, minimum, maximum and sample standard deviation of each column.
+      Countries are not weighted, and a country without a value in a column is left out of that column's summary.
+      In the table the columns can be sorted (a column and a direction), and the five columns with the years and the end values are hidden behind a small “+” in the table header, on the border between the country column and the added columns (“Show more columns”). Under each column name the unit is given; for the trend slope it is “… per year”.
+      The Chart switch shows one chosen statistic (listed by importance, “Years with data” last) as a sorted bar chart; a thin red dashed line, without a label, marks the mean of that statistic across the countries that have it
+      (for the median, the median across them); its number is in the summary table. The line is perpendicular to the bars because the bars lie horizontally.
+      In every table a very long indicator name (more than 90 characters) is shortened and a faint arrow ▾ shows it in full; in Compare countries names are wrapped instead and shortened only above 160 characters. “+” is used only to add columns.
+      The tabs are always in the same order: Table, Chart, Statistics.</p>
+
+    <h2 id="compare">Compare countries: forms and statistics</h2>
+    <ul>
+      <li><strong>Table</strong> has one row per country and one column per indicator, with no limit on countries or indicators. <strong>Chart</strong> shows a grouped chart of countries × indicators and, below it, one chart per indicator (two in a row);
+        it needs at most 12 countries and 6 indicators. With more, the Table opens by itself; if you press Chart anyway, the page says how many to remove. The Table is never blocked.
+        Under each chart a line “No data: …” lists the countries without a value; they are not drawn as zero.</li>
+      <li>If all indicators on the grouped chart have the same unit, the bars show the original values; if the units differ, the bars show z-scores across the selected countries (value minus the mean, divided by the sample standard deviation), and the axis says so.</li>
+      <li>On the Chart tab an indicator with no observation among the selected countries and period (judged for this selection, not in general) is not drawn: it is not in the legend, in the title count or in the limit of 6, and one warning with “!” above the chart lists it. When the units differ and the grouped chart uses z-scores, an indicator with data for fewer than 2 countries is left out in the same way (its z-score is not defined). If every indicator is left out, only the warning is shown. In the Table such an indicator stays as a column of dashes, and in Statistics as a row with n = 0.</li>
+      <li>Sorting is always two lists in one row: “Sort by” (Value or Name in Table and Chart; a column in Statistics) and “Ascending / Descending”.</li>
+      <li>For a period, the years used out of the years in the period (for example 5/6) are hidden by default and shown by a small “+” in the table header; CSV and Excel always contain them.</li>
+      <li><strong>Statistics</strong> tab (needs a period; with a single year the page only asks you to choose a period): a table with one row per country and one column per indicator holds the chosen statistic of the period (Mean by default, Median, SD, Min, Max, First, Last, Change, Change %, Average change per year, CAGR, Trend slope), calculated for each country as on the Statistics page. It can be sorted by country or by an indicator, in either direction.</li>
+      <li><strong>Statistics across the selected countries</strong> (a second table under it): for every selected indicator, the number of countries with data, the mean, median, sample SD, minimum and maximum of the values in the first table, over the selected countries. Both tables are in the CSV and Excel files.</li>
+    </ul>
 
     <h2 id="relationship">Relationship between two indicators</h2>
     <ul>
       <li>Pearson correlation r (linear) and Spearman correlation ρ (by rank). Equal values get the same average rank.
         Values that differ only by computer rounding count as equal.</li>
       <li>A straight line by simple regression: slope, intercept and R² (share of Y variation explained by the line).</li>
-      <li>The line and coefficients are shown only with at least 30 countries. Below that you see the points and n.</li>
-      <li>Selected countries are only highlighted. The line is always calculated for all countries with data.</li>
+      <li>The line and coefficients are shown only with at least 25 countries. Below that you see the points and n.</li>
+      <li><strong>Selected countries only:</strong> the points, the line and the coefficients use only the selected countries. The same threshold applies:
+        with fewer than 25 selected countries you see the points and n, and no line or coefficients.</li>
+      <li><strong>All countries</strong> (default): the points, the line and the coefficients use every country that has data for both indicators; the selected countries are highlighted.</li>
+      <li>The title reads “Y vs X” with the year or period. A short line with “!” above the chart says for how many countries the line and the coefficients are calculated (the selected ones, or all countries that have data for both indicators); it mentions the 25 needed only when there are fewer; the number follows the current year or period and the Strict / Own years choice.</li>
+      <li><strong>Axes.</strong> As usual for scatter plots, the axes are fitted to the data (round limits, with a small margin), so they often do not start at zero; the first and last ticks are labelled, the axes run along the left and bottom edges of the plot, and a small note “axis does not start at zero” stands next to the title of such an axis.
+        The title of the Y axis runs along the axis and the title of the X axis is under the plot. The checkbox <em>Include zero</em> (next to the note, in the row of the axis title) makes both axes run from the smaller of 0 and the lowest value to the larger of 0 and the highest value (round limits, nothing cut off) and draws the lines through 0; with negative values zero lies inside the plot. It makes both axes include 0 and draws the lines through 0; the cloud of points may then shrink if the values are far from zero. The plot area has the same size for every pair of indicators; only the ticks and ranges change.</li>
       <li>Ordinal scales are not offered in this mode.</li>
       <li>p-values are not calculated. The countries are not a random sample, so a p-value would be easy to misread.</li>
       <li><strong>Correlation is not causation.</strong></li>
     </ul>
-    <p>Worked examples with several windows of years and a check for influential countries are on the <a href="analyses.html">Analyses</a> page.</p>
+
+    <h2 id="downloads">Downloads</h2>
+    <p>Every mode of the Explorer has two buttons. Both give what is on the screen at that moment.</p>
+    <ul>
+      <li><strong>CSV:</strong> a long table (one row per country and year, or per country and indicator) in UTF-8 with the original and, if used, the transformed value. The year or period has its own column (<code>year</code>, or <code>period_start</code> and <code>period_end</code> for statistics); it is not part of the indicator name.</li>
+      <li><strong>Excel (.xlsx):</strong> built in your browser; nothing is sent anywhere. The <em>Data</em> sheet repeats the table you see (numbers are numbers, an empty cell means no value). In Compare, Relationship and Statistics the header has two frozen rows: indicator names with units in the first, the year or period (for example <em>average 2015–2018</em>) and, for averages, the number of years used in the second; the data start in row 3. A year or period is never part of an indicator name. In Time series the year is a separate column.
+        
+        <em>Sources</em> lists each indicator with its unit, source, version, license, link, download date and a suggested citation, and <em>Notes</em> records the settings, the export date and the caution about source errors.
+        If your spreadsheet program cannot open the file, use the CSV.</li>
+    </ul>
+
+    <h2 id="reading">Reading the charts</h2>
+    <p>Every chart and table has a visible title that says what it is; the ⓘ button gives details and subtleties but does not replace the title.
+      The “How to read this page” button has two tabs: <em>This page</em> and <em>This chart</em> (or <em>This table</em>), which describes the view shown now.
+      In tables, long indicator names are shortened to about 40 characters with “…” and a small “+”; pressing it opens the full name in the same cell and pressing it again closes it.
+      The full name is always in the tooltip and for screen readers, and in CSV and Excel.
+      In Time series the end-of-line labels (country codes) are shown only while there are at most 12 countries on the chart; the Value, Mean, Median and Trend flags work independently, and the chart can be drawn as lines, points or both.</p>
+    <ul>
+      <li>Every axis has a title with the name and the unit.</li>
+      <li>The button “ⓘ How to read this page” in the header of each Explorer mode (Time series, Compare countries, Relationship, and the Statistics view) opens a short guide: what you see, how it is calculated, what the switches mean, and the limits. It is the same button in the same place in every mode.</li>
+      <li>The indicator list has no ⓘ buttons: hovering over an indicator (or focusing its field) shows its unit and source. The ⓘ button next to the title of the selected indicator opens a card with its definition, unit, source, version and license (in Compare and Relationship one card lists all selected indicators); “Details” leads to the Sources page. In Relationship, the ⓘ next to “Countries on the chart” lists the countries that are not on the chart and why.</li>
+      <li>Flags mark countries in the country lists and in the tables. At the end of each line on the chart there is a short ISO country code (ESP, SWE and so on) in the colour of the line, however many lines are shown; codes that would overlap are moved apart vertically.
+        A flag is only a label. The flag images come from the flag-icons set (MIT License).</li>
+    </ul>
 
     <h2 id="units">Units</h2>
     <p>Shares and rates are shown in percent. Where a source stores them as 0–1 (1 = 100%), they are multiplied by 100.
@@ -90,7 +174,8 @@
     <p>The source files are not edited. These changes are made when the site data is built:</p>
     <ul>
       <li><strong>Shares to percent (× 100):</strong> Pub_SocExP_Total, barg, ter_attain_25_34, ter_attain_35_44,
-        pubaid_merged_ps_pc, RR, UE_COV, SK_RR_S100, SP_RR_S100, PENCOV, uz2inds, TAX_S100.</li>
+        pubaid_merged_ps_pc, RR, UE_COV, SK_RR_S100, SP_RR_S100, PENCOV, uz2inds, TAX_S100, exp_5-8_GDP_ps
+        (spending per tertiary student relative to GDP per capita).</li>
       <li><strong>Placeholder zeros turned into gaps</strong> (impossible zeros or zeros made from empty inputs; only these cases):
         public social expenditure for Latvia 1995–1996 (total and cash), Slovenia 1995 and Norway 1981–1984 (cash);
         student loans for Malta 2022; unemployment generosity for South Korea 2020; pension replacement rate for Sweden 2020;
@@ -108,8 +193,16 @@
     <p>Some series may contain breaks, revisions or errors inherited from the original sources. Please check the original
       source before relying on individual values.</p>
     <ul>
-      <li><strong>Rare series.</strong> Some indicators never have 30 countries in one year (for example the ESS odds ratios and
+      <li><strong>Rare series.</strong> Some indicators never have 25 countries in one year (for example the ESS odds ratios and
         vocational enrolment), so no line is shown for a single year. Several student support indicators exist for 2020 only.</li>
+      <li><strong>Observation frequency.</strong> PISA scores exist for the rounds a country took part in (every 3 years, 2000–2022; no round in 2021),
+        adult skills (PIAAC) for one round per country, the odds ratio of higher education for survey rounds only, and the system-level PISA 2022 indicators for a single wave (2022). These cards show
+        a line “Observations” (ⓘ card and Sources page); gaps between rounds are not filled.</li>
+      <li><strong>Education indicators.</strong> Spending, attainment and earnings series come from OECD Education at a Glance exports;
+        enrolment, school life, starting age and similar series from UNESCO Institute for Statistics (via the World Bank); skills
+        from OECD PISA and PIAAC; youth NEET from ILO. PISA 2022 scores and six system-level PISA 2022 indicators (socio-economic gradient, low performers, between-school variation, vocational programmes, ability grouping, student-teacher ratio) come from the author's copies of the published OECD tables. Spending shares above 100% in the source (government share of school spending
+        in Switzerland, Bulgaria and some Nordic countries) were not added to the site. Differences in definitions between OECD and UIS
+        spending series are described on the Sources page.</li>
       <li><strong>Changes in method.</strong> Employment protection mixes OECD versions; student aid changes source after 2010.</li>
       <li><strong>ESS odds ratios.</strong> The code that computed them is not available; sample sizes and confidence intervals are not stated.</li>
       <li><strong>Similar names.</strong> Replacement rates from CWEP, SIED and the OECD calculator use different methods. Do not compare them directly.</li>

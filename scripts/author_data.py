@@ -11,8 +11,11 @@
 import csv
 import hashlib
 
-from author_corrections import (KNOWN_SOURCE_ERRORS, KNOWN_SOURCE_ERRORS_NOTE, SCALE, SCALE_DECIMALS, SCALE_NOTE, SWIID_DEFINITION_NOTE, SWIID_DEFINITIONS,
+from author_corrections import (SENTINEL_VALUES, KNOWN_SOURCE_ERRORS, KNOWN_SOURCE_ERRORS_NOTE, SCALE, SCALE_DECIMALS, SCALE_NOTE, SWIID_DEFINITION_NOTE, SWIID_DEFINITIONS,
                                 SWIID_FILE, SWIID_FILL_CODES, SWIID_FILL_COUNTRIES, SWIID_FILL_NOTE)
+from read_pisa22 import files_sha256, read_pisa22
+import data2_read
+import data2_series
 from read_xlsx import read_sheet
 from wb_config import COUNTRIES, ROOT
 
@@ -27,7 +30,8 @@ ESS_LICENCE = "CC BY-NC-SA 4.0 (ESS data); derived series are shared under the s
 UIS_LICENCE = "CC BY-SA 4.0 (UIS Data Browser terms)"
 OECD_LICENCE = "OECD terms: free use with attribution; third-party data may carry additional terms (see OECD metadata)"
 ICTWSS_LICENCE = "free access; attribution required"
-CHECKED_LICENCES = {ESS_LICENCE, UIS_LICENCE, OECD_LICENCE, ICTWSS_LICENCE}
+CHECKED_LICENCES = {ESS_LICENCE, UIS_LICENCE, OECD_LICENCE, ICTWSS_LICENCE, data2_series.WB_LICENCE}
+assert data2_series.OECD_LICENCE == OECD_LICENCE and data2_series.ICTWSS_LICENCE == ICTWSS_LICENCE
 
 # Пустая ячейка и явные метки «нет данных». Любой другой нечисловой текст — ошибка, а не пропуск.
 MISSING_MARKS = {"", "NA", "N/A", "NaN", "nan", "..", "-"}
@@ -540,6 +544,551 @@ AUTHOR_SERIES.update({
 })
 
 
+# ---- Пятая порция: показатели образования (ветка edu-1). Определения и единицы — из листов определений файлов автора. ----
+# Таблицы-источники — словарь TABLES ниже; имена файлов в публичные данные не попадают (source_label).
+EDU_SERIES = {
+    'ExpGDP_Prim-Ter_total': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary to tertiary education (ISCED 2011 levels 1 to 8). Total expenditure on educational institutions as a percentage of GDP, all sources of funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'ExpGDP_5-8_total': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Total tertiary education (ISCED 2011 levels 5 to 8). Total expenditure on educational institutions as a percentage of GDP, all sources of funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'ExpGDP_1-4_Gov': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary, secondary and post-secondary non-tertiary education (ISCED 2011 levels 1 to 4). Total expenditure on educational institutions as a percentage of GDP, direct, all institutions, general government, final funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "fill_gaps_from_welfare": True,
+        "source_label": "education tables (author's compilation)"},
+    'ExpGDP_1to8_Gov': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary to tertiary education (ISCED 2011 levels 1 to 8). Total expenditure on educational institutions as a percentage of GDP, direct, all institutions, general government, final funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "fill_gaps_from_welfare": True,
+        "source_label": "education tables (author's compilation)"},
+    'ExpGDP_5-8_Pr': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Total tertiary education (ISCED 2011 levels 5 to 8). Total expenditure on educational institutions as a percentage of GDP, direct, all institutions, non-educational private sector (households and other private payers), final funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'ExpGDP_1to8_Pr': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary to tertiary education (ISCED 2011 levels 1 to 8). Total expenditure on educational institutions as a percentage of GDP, direct, all institutions, non-educational private sector, final funds.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'Exp_1-4_gov_share': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of total government expenditure',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary, secondary education and post-secondary non-tertiary education (ISCED 2011 levels 1 to 4). Total public expenditure on education as a percentage of total government expenditure, general government.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'Exp_5-8_gov_share': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of total government expenditure',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Total tertiary education (ISCED 2011 levels 5 to 8). Total public expenditure on education as a percentage of total government expenditure, general government.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'exp_5-8_GDP_ps': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of GDP per capita',
+        "type": 'relative',
+        "unit_verified": False,
+        "unit_note": "converted from fraction ×100: the file stores the ratio (0.38 = 38% of GDP per capita); the unit is the author's reading of the ratio in the definition and is not verified against OECD documentation. The author's file stores the ratio with 2 decimals, so on the site the values are whole percentage points; no finer figure exists in the author's tables (the ratio cannot be recomputed from the GDP per capita and per-student columns of the same file, which do not reproduce it).",
+        "definition": 'Total expenditure on educational institutions per full-time equivalent student (FIN_PERRSTUD), all sectors, all public and private institutions, all expenditure types, PPP, divided by GDP per capita (PPP). Tertiary education, ISCED 2011 levels 5 to 8.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'Exp_perst_1-8_pub': {
+        "source_organization": 'OECD, Education at a Glance data (OECD.Stat / Data Explorer export, compiled by the author)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'equivalent USD converted using PPPs for GDP',
+        "type": 'level',
+        "unit_verified": False,
+        "unit_note": "Follows the OECD Education at a Glance convention; the currency is not stated in the author's file (OECD indicator C1 gives expenditure per student in equivalent USD converted using PPPs for GDP). The file labels this column 'PPP' only, while its neighbouring spending columns say 'USD Purchasing Power Parity'.",
+        "definition": 'Primary to tertiary education (ISCED 2011 levels 1 to 8). Total expenditure on educational institutions per full-time equivalent student, public educational institutions, all sectors, all expenditure types, PPP.',
+        "definition_note": "Text from the Variables sheet of the author's expenditure file (OECD ISCED 2011 level labels). Spending of educational institutions, not of governments on all education-related items.",
+        "from_table": 'exp',
+        "source_label": "education tables (author's compilation)"},
+    'attain_25-64_TE': {
+        "source_organization": "OECD, Education at a Glance: adults' educational attainment distribution (OECD.Stat / Data Explorer export)",
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of age group 25-64',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Share of population by educational attainment, ages 25-64, all genders. Tertiary education.',
+        "definition_note": "Text from the definitions sheet of the author's attainment file; the file says 'Share of population by educational attainment'.",
+        "from_table": 'attain',
+        "source_label": "education tables (author's compilation)"},
+    'attain_25-64_belowUS': {
+        "source_organization": "OECD, Education at a Glance: adults' educational attainment distribution (OECD.Stat / Data Explorer export)",
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of age group 25-64',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Share of population by educational attainment, ages 25-64, all genders. Below upper secondary education.',
+        "definition_note": "Text from the definitions sheet of the author's attainment file; the file says 'Share of population by educational attainment'.",
+        "from_table": 'attain',
+        "source_label": "education tables (author's compilation)"},
+    'attain_25-64_USPS': {
+        "source_organization": "OECD, Education at a Glance: adults' educational attainment distribution (OECD.Stat / Data Explorer export)",
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": '% of age group 25-64',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Share of population by educational attainment, ages 25-64, all genders. Upper secondary or post-secondary non-tertiary education.',
+        "definition_note": "Text from the definitions sheet of the author's attainment file; the file says 'Share of population by educational attainment'.",
+        "from_table": 'attain',
+        "source_label": "education tables (author's compilation)"},
+    'relearn_25-64_5-8': {
+        "source_organization": 'OECD, Education at a Glance: relative earnings by educational attainment (OECD.Stat / Data Explorer export)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'index, upper secondary = 100',
+        "type": 'index',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Relative earnings - ISCED 3 = 100 (or 3+4 if ISCED 3 is not available). All genders. Full-time, full-year earners. Ages 25-64, tertiary education.',
+        "definition_note": "Text from the definitions sheet of the author's earnings file.",
+        "from_table": 'returns',
+        "source_label": "education tables (author's compilation)"},
+    'relearn_25-64_belowUS': {
+        "source_organization": 'OECD, Education at a Glance: relative earnings by educational attainment (OECD.Stat / Data Explorer export)',
+        "source": 'OECD Education at a Glance',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'OECD export compiled by the author; export date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'index, upper secondary = 100',
+        "type": 'index',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Relative earnings - ISCED 3 = 100 (or 3+4 if ISCED 3 is not available). All genders. Full-time, full-year earners. Ages 25-64, below upper secondary education.',
+        "definition_note": "Text from the definitions sheet of the author's earnings file.",
+        "from_table": 'returns',
+        "source_label": "education tables (author's compilation)"},
+    'SE.TER.ENRR': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": '% gross',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Total enrollment in tertiary education (ISCED 5 to 8), regardless of age, expressed as a percentage of the total population of the five-year age group following on from secondary school leaving.',
+        "definition_note": "Text from the Series - Metadata sheet of the author's enrolment file.",
+        "from_table": 'enrol',
+        "source_label": "education tables (author's compilation)"},
+    'SE.TER.CMPL.ZS': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": '% of graduation-age population',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Number of graduates from first degree programmes (at ISCED 6 and 7) expressed as a percentage of the population of the theoretical graduation age of the most common first degree programme.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'SE.SCH.LIFE': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": 'years',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Number of years a person of school entrance age can expect to spend within the specified level of education. For a child of a certain age a, the school life expectancy is calculated as the sum of the age specific enrolment rates for the levels of education specified. The part of the enrolment that is not distributed by age is divided by the school-age population for the level of education they are enrolled in, and multiplied by the duration of that level of education.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'UIS.EA.MEAN.1T6.AG25T99': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": 'years',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Mean years of schooling (MYS) provides the average number of years of education (primary/ISCED 1 or higher) completed by a country’s adult population (25 years and older), excluding years spent repeating grades. For further information and specific calculation methods, visit the UNESCO Institute for Statistics website: http://www.uis.unesco.org/',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'SE.TER.PRIV.ZS': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": '% of tertiary enrolment',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Total number of students in tertiary education enrolled in institutions that are not operated by a public authority but controlled and managed, whether for profit or not, by a private body (e.g., non-governmental organisation, religious body, special interest group, foundation or business enterprise), expressed as a percentage of total number of students enrolled in tertiary education.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract. Zero values (Albania 2003, Luxembourg 2015) are kept as in the source.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'SE.COM.DURS': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": 'years',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Number of years that children are legally obliged to attend school.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'UIS.YEARS.FC.FREE.1T3': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": 'not stated',
+        "unit": 'years',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Number of years of primary and secondary education to which children and young people are legally entitled that are free from tuition fees. Most countries have legislation specifying the ages and the level of education (typically pre-primary or primary education) at which children should start school. Such legislation usually also specifies either the number of years of education that are guaranteed or the age at which young people may leave education or, in some cases, both.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'SE.PRM.AGES': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via the World Bank EdStats extract compiled by the author',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": "UIS Bulk Data Download Service, accessed September 19, 2023 (series metadata in the author's file)",
+        "license": 'CC BY 4.0 (World Bank series metadata)',
+        "unit": 'years (age)',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary school starting age is the age at which students would enter primary education, assuming they had started at the official entrance age for the lowest level of education, had studied full-time throughout and had progressed through the system without repetition or acceleration.',
+        "definition_note": "Text from the Series - Metadata sheet of the author's file.",
+        "from_table": 'age',
+        "source_label": "education tables (author's compilation)"},
+    'LO.PISA.MAT': {
+        "source_organization": 'OECD Programme for International Student Assessment (PISA), via the World Bank EdStats extract compiled by the author',
+        "source": "OECD PISA; 2022 from the author's table",
+        "source_url": 'https://www.oecd.org/en/about/programmes/pisa.html',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'score points',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Average score of 15-year-old students on the PISA mathematics scale. The metric for the overall mathematics scale is based on a mean for OECD countries of 500 points and a standard deviation of 100 points. Data reflects country performance in the stated year according to PISA reports, but may not be comparable across years or countries. Consult the PISA website for more detailed information: http://www.oecd.org/pisa/',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract. The source says results may not be comparable across years or countries. The 2022 values come from the author's copy of the PISA 2022 Results tables (OECD, 'Mean score'): the same scale and the same definition (the OECD average is not reset to 500 after the base year); the mean change from 2018 to 2022 over the countries present in both is -14.7 points (56 countries), in line with the published decline.",
+        "observation_frequency": 'Observations every 3 years, 2000-2022 (no round in 2021); a country has a value only for the rounds it took part in.',
+        "from_table": 'edd',
+        "append_pisa22": 'mean_mat',
+        "source_label": "education tables (author's compilation)"},
+    'LO.PISA.REA': {
+        "source_organization": 'OECD Programme for International Student Assessment (PISA), via the World Bank EdStats extract compiled by the author',
+        "source": "OECD PISA; 2022 from the author's table",
+        "source_url": 'https://www.oecd.org/en/about/programmes/pisa.html',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'score points',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Average score of 15-year-old students on the PISA reading scale. The metric for the overall reading scale is based on a mean for participating OECD countries set at 500, with a standard deviation of 100. Data reflects country performance in the stated year according to PISA reports, but may not be comparable across years or countries. Consult the PISA website for more detailed information: http://www.oecd.org/pisa/',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract. The source says results may not be comparable across years or countries. The 2022 values come from the author's copy of the PISA 2022 Results tables (OECD, 'Mean score'): the same scale and the same definition (the OECD average is not reset to 500 after the base year); the mean change from 2018 to 2022 over the countries present in both is -11.4 points (55 countries), in line with the published decline.",
+        "observation_frequency": 'Observations every 3 years, 2000-2022 (no round in 2021); a country has a value only for the rounds it took part in.',
+        "from_table": 'edd',
+        "append_pisa22": 'mean_rea',
+        "source_label": "education tables (author's compilation)"},
+    'LO.PISA.SCI': {
+        "source_organization": 'OECD Programme for International Student Assessment (PISA), via the World Bank EdStats extract compiled by the author',
+        "source": "OECD PISA; 2022 from the author's table",
+        "source_url": 'https://www.oecd.org/en/about/programmes/pisa.html',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'score points',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Average score of 15-year-old students on the PISA science scale. In PISA 2006 the mean science score for OECD countries was initially set at 500 points (for 30 OECD countries), then was re-set at 498 points after taking into account new OECD countries. Data reflects country performance in the stated year according to PISA reports, but may not be comparable across years or countries. Consult the PISA website for more detailed information: http://www.oecd.org/pisa/',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract. The source says results may not be comparable across years or countries. The 2022 values come from the author's copy of the PISA 2022 Results tables (OECD, 'Mean score'): the same scale and the same definition (the OECD average is not reset to 500 after the base year); the mean change from 2018 to 2022 over the countries present in both is -5.2 points (56 countries), in line with the published decline.",
+        "observation_frequency": 'Observations every 3 years, 2000-2022 (no round in 2021); a country has a value only for the rounds it took part in.',
+        "from_table": 'edd',
+        "append_pisa22": 'mean_sci',
+        "source_label": "education tables (author's compilation)"},
+    'LO.PIAAC.LIT': {
+        "source_organization": 'OECD Programme for the International Assessment of Adult Competencies (PIAAC), via the World Bank EdStats extract compiled by the author',
+        "source": 'OECD PIAAC (via World Bank)',
+        "source_url": 'https://www.oecd.org/skills/piaac/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'score points',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Literacy is defined as the ability to understand, evaluate, use and engage with written texts to participate in society, to achieve one’s goals, and to develop one’s knowledge and potential. Literacy encompasses a range of skills from the decoding of written words and sentences to the comprehension, interpretation, and evaluation of complex texts. It does not, however, involve the production of text (writing).',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "observation_frequency": 'One observation per country (PIAAC first round, 2012 or 2015); not a time series.',
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'LO.PIAAC.NUM': {
+        "source_organization": 'OECD Programme for the International Assessment of Adult Competencies (PIAAC), via the World Bank EdStats extract compiled by the author',
+        "source": 'OECD PIAAC (via World Bank)',
+        "source_url": 'https://www.oecd.org/skills/piaac/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'score points',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Numeracy is defined as the ability to access, use, interpret and communicate mathematical information and ideas in order to engage in and manage the mathematical demands of a range of situations in adult life. To this end, numeracy involves managing a situation or solving a problem in a real context, by responding to mathematical content/information/ideas represented in multiple ways.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract.",
+        "observation_frequency": 'One observation per country (PIAAC first round, 2012 or 2015); not a time series.',
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'OECD.TSAL.3.E15': {
+        "source_organization": "OECD, Education at a Glance (teachers' salaries), via the World Bank EdStats extract compiled by the author",
+        "source": 'OECD Education at a Glance (via World Bank)',
+        "source_url": 'https://data-explorer.oecd.org/',
+        "source_version": 'World Bank EdStats extract compiled by the author; extraction date not recorded in the file',
+        "license": OECD_LICENCE,
+        "unit": 'USD, PPP for private consumption (annual)',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Salaries after 15 years of experience refer to the scheduled annual salary of a full-time upper secondary classroom teacher (general programs only) with the minimum training necessary to be fully qualified plus 15 years of experience. Salaries are in equivalent USD converted using PPPs for private consumption. Statutory salaries refer to scheduled salaries according to official pay scales, while actual salaries refer to the average annual salary earned by a full-time teacher.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract. The source says data after 2009 are not comparable with 2009 and before.",
+        "from_table": 'edd',
+        "source_label": "education tables (author's compilation)"},
+    'SE.PRM.ENRL.TC.ZS': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via World Bank World Development Indicators',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": "UIS data as of February 2020 (World Bank series metadata in the author's file)",
+        "license": 'CC BY 4.0 (World Bank series metadata)',
+        "unit": 'pupils per teacher',
+        "type": 'level',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Primary school pupil-teacher ratio is the average number of pupils per teacher in primary school.',
+        "definition_note": "Text from the Series - Metadata sheet of the author's World Bank WDI file.",
+        "from_table": 'wdi',
+        "source_label": "education tables (author's compilation)"},
+    'SL.UEM.NEET.ZS': {
+        "source_organization": 'International Labour Organization (ILO), ILOSTAT, via the World Bank EdStats extract compiled by the author',
+        "source": 'ILO ILOSTAT (via World Bank)',
+        "source_url": 'https://ilostat.ilo.org/data/',
+        "source_version": "ILOSTAT data retrieved March 1, 2020 (series metadata in the author's file). Values for 2020-2023 come from the author's compiled table; earlier years from the World Bank extract.",
+        "license": "CC BY 4.0 (World Bank series metadata; the same code in the author's WDI file states this licence)",
+        "unit": '% of age group',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Share of youth not in education, employment or training (NEET) is the proportion of young people who are not in education, employment, or training to the population of the corresponding age group: youth (ages 15 to 24); persons ages 15 to 29; or both age groups.',
+        "definition_note": "Text from the definitions sheet of the author's World Bank education extract (youth ages 15 to 24, persons ages 15 to 29, or both age groups; % of the age group). Values up to 2019 are taken from the author's World Bank EdStats table (the same series also exists in the author's combined country-year table with different values in part of the country-years; the World Bank table was chosen by the author); the years 2020-2023 are taken cell by cell from the combined table, because the World Bank table ends in 2019.",
+        "from_table": 'edd',
+        "fill_gaps_from_welfare": (2020, 2023),
+        "source_label": "education tables (author's compilation)"},
+    'SE.XPD.TOTL.GB.ZS': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via World Bank World Development Indicators',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": "UIS Bulk Data Download Service, accessed September 30, 2024 (World Bank series metadata in the author's file)",
+        "license": 'CC BY 4.0 (World Bank series metadata)',
+        "unit": '% of general government expenditure',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'General government expenditure on education (current, capital, and transfers) is expressed as a percentage of total general government expenditure on all sectors (including health, education, social services, etc.). It includes expenditure funded by transfers from international sources to government. General government usually refers to local, regional and central governments.',
+        "definition_note": "Text from the Series - Metadata sheet of the author's World Bank WDI file. One value (Venezuela 2023) is implausibly small and is kept as in the source.",
+        "from_table": 'wdi',
+        "source_label": "education tables (author's compilation)"},
+    'SE.PRE.ENRR': {
+        "source_organization": 'UNESCO Institute for Statistics (UIS), via World Bank World Development Indicators',
+        "source": 'UNESCO Institute for Statistics (via World Bank)',
+        "source_url": 'https://data.uis.unesco.org/',
+        "source_version": "UIS Bulk Data Download Service, accessed October 24, 2022 (World Bank series metadata in the author's file)",
+        "license": 'CC BY 4.0 (World Bank series metadata)',
+        "unit": '% gross',
+        "type": 'relative',
+        "unit_verified": True,
+        "unit_note": 'Unit as stated in the definition of the series.',
+        "definition": 'Gross enrollment ratio is the ratio of total enrollment, regardless of age, to the population of the age group that officially corresponds to the level of education shown. Preprimary education refers to programs at the initial stage of organized instruction, designed primarily to introduce very young children to a school-type environment and to provide a bridge between home and school.',
+        "definition_note": "Text from the Series - Metadata sheet of the author's World Bank WDI file.",
+        "from_table": 'wdi',
+        "source_label": "education tables (author's compilation)"},
+    'Odds_all': {
+        "source_organization": "European Social Survey (ESS); odds ratios computed by the author",
+        "source": "European Social Survey (ESS), author's calculation",
+        "source_url": "https://www.europeansocialsurvey.org/",
+        "source_version": "Author's file ODDS_merged; ESS rounds, age groups and sample not recorded",
+        "license": ESS_LICENCE,
+        "unit": 'odds ratio',
+        "type": 'relative',
+        "unit_verified": False,
+        "unit_note": 'Odds ratio: 1 means no association; values above 1 mean children of tertiary-educated parents are more likely to obtain higher education. Unit as in the definition; not verified.',
+        "definition": "Odds ratio of having higher education for those who have and those who haven't at least one parent with tertiary education, for the whole population (the age range varies across countries).",
+        "definition_note": "Text from the Лист1 definitions sheet of the author's odds file (translated to English as written there). Values are stored with full precision (up to 9 decimals) in the author's odds file, as in the combined table; the ESS round, the age range per country and the sample are not recorded in the files.",
+        "observation_frequency": 'Observations in survey rounds (every 2 years in 2002-2020); a country has a value only for the rounds it took part in.',
+        "from_table": 'odds',
+        "source_label": "education tables (author's compilation)"},
+}
+
+AUTHOR_SERIES.update(EDU_SERIES)
+
+# ---- Седьмая порция (ветка edu-2): показатели уровня системы из таблиц PISA 2022 (папка PISA_system, только .xlsx). ----
+PISA22_COMMON = {
+    "source_organization": "OECD, PISA 2022 Results (annex and figure tables of Volumes I and II, copied by the author)",
+    "source": "OECD PISA 2022 (the author's copy of the published tables)",
+    "source_url": "https://www.oecd.org/en/about/programmes/pisa.html",
+    "source_version": "PISA 2022 Results (OECD, 2023); the author's copies of the published tables, 2024",
+    "license": OECD_LICENCE,
+    "observation_frequency": "single wave (2022)",
+    "unit_verified": True,
+    "source_label": "PISA 2022 tables (author's compilation)",
+}
+PISA22_NOTE = ("Taken from the author's copy of the published table; the country list is the countries of the project that "
+               "took part in PISA 2022. Marks 'm', 'c' and 'a' in the table are treated as gaps. ")
+PISA22_SERIES = {
+    "PISA22.SES.STRENGTH.MAT": {
+        **PISA22_COMMON, "from_pisa22": "ses_strength_mat", "unit": "% of variance", "type": "relative",
+        "unit_note": "Unit as in the table header (%).",
+        "definition": "Strength of the socio-economic gradient: percentage of variance in mathematics performance explained by ESCS (R2), PISA 2022. ESCS is the PISA index of economic, social and cultural status.",
+        "definition_note": PISA22_NOTE + "Source table: Table I.B1.4.3 (Volume I, Annex B1). The slope column of the same table is not used."},
+    "PISA22.LOWPERF.MAT": {
+        **PISA22_COMMON, "from_pisa22": "low_perf_mat", "unit": "% of students", "type": "relative",
+        "unit_note": "Unit as in the table header (%).",
+        "definition": "Low performers in mathematics (below Level 2), percentage of all students (15-year-olds), PISA 2022.",
+        "definition_note": PISA22_NOTE + "Source table: Table I.B1.4.14 (Volume I, Annex B1), column 'All students'."},
+    "PISA22.BETWEEN.MAT": {
+        **PISA22_COMMON, "from_pisa22": "between_school_mat", "unit": "% of the OECD total variation", "type": "relative",
+        "unit_note": "Unit as in the figure data (%): between-school variation as a percentage of the total variation in mathematics performance across OECD countries, not a share of the country's own variation.",
+        "definition": "Between-school variation in mathematics performance, as a percentage of the total variation in performance across OECD countries, PISA 2022. The figure is restricted to schools with the modal ISCED level for 15-year-old students.",
+        "definition_note": PISA22_NOTE + "Source: Figure I.2.6 (Volume I, Chapter 2; PISA 2022 Database, Table I.B1.2.12). The total and within-school columns of the figure are not used."},
+    "PISA22.VOCATIONAL": {
+        **PISA22_COMMON, "from_pisa22": "vocational_share", "unit": "% of students", "type": "relative",
+        "unit_note": "Unit as in the figure data (%).",
+        "definition": "Prevalence of vocational and pre-vocational programmes: percentage of students enrolled in a programme whose curriculum is pre-vocational or vocational, PISA 2022.",
+        "definition_note": PISA22_NOTE + "Source: Figure II.4.18 (Volume II, Chapter 4), column 'Pre-vocational or vocational'."},
+    "PISA22.ABILITY.GROUP": {
+        **PISA22_COMMON, "from_pisa22": "ability_grouping", "unit": "% of students", "type": "relative",
+        "unit_note": "Unit as in the figure data (%). The value is the sum of two published columns.",
+        "definition": "Percentage of students in schools where students are grouped by ability into different classes, for all subjects or for some subjects, PISA 2022 (100 minus the share in schools with no ability grouping for any subject).",
+        "definition_note": PISA22_NOTE + "Source: Figure II.4.18 (Volume II, Chapter 4). Computed by the build script as the sum of the columns 'One form of grouping for all subjects' and 'One form of grouping for some subjects' (ability grouping between classes); the within-class grouping columns are not used."},
+    "PISA22.STR": {
+        **PISA22_COMMON, "from_pisa22": "student_teacher", "unit": "students per teacher", "type": "level",
+        "unit_note": "Unit as in the table header (number of students per teacher).",
+        "definition": "Student-teacher ratio: number of students per teacher in the schools attended by 15-year-olds, based on principals' reports, PISA 2022.",
+        "definition_note": PISA22_NOTE + "Source table: Table II.B1.5.12 (Volume II, Annex B1). Principals' reports, not administrative counts; the table's mark for estimates to be read with caution is not reproduced."},
+}
+AUTHOR_SERIES.update(PISA22_SERIES)
+# Ветка data-2: показатели восьми блоков (настройки — scripts/data2_series.py, чтение — scripts/data2_read.py).
+AUTHOR_SERIES.update(data2_series.OTHER_SERIES)
+
+
 def read_author_series(path, codes):
     """{код: {ISO3: {"год": значение}}}. Пропуск — отсутствующий год."""
     series = {code: {} for code in codes}
@@ -570,24 +1119,28 @@ def read_author_series(path, codes):
     return series
 
 
-def read_tracking(path, codes):
-    """Ряды из .xlsx с колонками Country и Year (tracking_t_all.xlsx, fin_all.xlsx). Возвращает (ряды, названия стран вне набора 72).
+def read_tracking(path, codes, sheet="Sheet1", aliases=None, merge=False):
+    """Ряды из .xlsx с колонками Country и Year (tracking_t_all.xlsx, fin_all.xlsx и таблицы блока Education). Возвращает (ряды, названия стран вне набора 72).
 
     Страны вне набора пропускаются (их список возвращается), значения не меняются.
+    aliases — другое написание названия страны в файле; merge=True — строки одной страны и года дополняют друг друга
+    (в таблице расходов блок строк разбит на две), а разные числа в одной клетке — ошибка.
     """
-    head, *rows = read_sheet(path, "Sheet1")
+    head, *rows = read_sheet(path, sheet)
+    head = [str(c).strip() for c in head]
     columns = {code: head.index(code) for code in ("Country", "Year", *codes)}
     series, seen, outside = {code: {} for code in codes}, set(), set()
     for row in rows:
         cell = {code: row[i].strip() if i < len(row) else "" for code, i in columns.items()}
         if not cell["Country"]:
             continue
-        iso3 = COUNTRIES.get(cell["Country"])
+        name = (aliases or {}).get(cell["Country"], cell["Country"])
+        iso3 = COUNTRIES.get(name)
         if iso3 is None:
             outside.add(cell["Country"])
             continue
         year = int(cell["Year"])
-        if (iso3, year) in seen:
+        if (iso3, year) in seen and not merge:
             raise ValueError(f"Повтор строки: {cell['Country']} {year}")
         seen.add((iso3, year))
         for code in codes:
@@ -597,6 +1150,9 @@ def read_tracking(path, codes):
                 value = float(cell[code])
             except ValueError:
                 raise ValueError(f"{code}, {cell['Country']} {year}: не число {cell[code]!r}") from None
+            old = series[code].get(iso3, {}).get(str(year))
+            if old is not None and old != value:
+                raise ValueError(f"{code}, {cell['Country']} {year}: два разных числа {old} и {value}")
             series[code].setdefault(iso3, {})[str(year)] = value
     return series, sorted(outside)
 
@@ -608,9 +1164,105 @@ def sha256(path):
 # Ряды не из welfare_df.csv: признак в настройках -> файл.
 OTHER_FILES = {"from_tracking_file": TRACKING_FILE, "from_fin_file": FIN_FILE}
 
+# Таблицы блока Education (ветка edu-1): ключ в настройках "from_table" -> (файл, лист, вид).
+# Вид "tidy": колонки Country и Year; вид "wdi": выгрузка World Bank (Time, Country Code, "Название [КОД]").
+EDU_DIR = ROOT / "data/raw/Образование"
+TABLES = {
+    "odds": (EDU_DIR / "Odds/ODDS_merged.xlsx", "Sheet1", "tidy"),
+    "exp": (EDU_DIR / "education_expenditures_.xlsx", "Sheet1", "tidy"),
+    "attain": (EDU_DIR / "attainment_a.xlsx", "OECD.Stat export", "tidy"),
+    "returns": (EDU_DIR / "return_r.xlsx", "OECD.Stat export", "tidy"),
+    "enrol": (EDU_DIR / "enrolment.xlsx", "Data", "tidy"),
+    "edd": (EDU_DIR / "Всё из мирбанка/edd_WB_all.xlsx", "Sheet1", "tidy"),
+    "age": (EDU_DIR / "Трекинг/starting age for primary education.xlsx", "Data", "tidy"),
+    "wdi": (ROOT / "data/raw/WB_all development indicators_all countriers of ESS, ISSP, LIT/World_Development_Indicators.xlsx",
+            "Data", "wdi"),
+}
+
+
+# Таблицы PISA 2022 автора (папка PISA_system, только .xlsx): ключ -> (файл, лист, колонка страны, колонки значений (складываются), первая строка данных).
+PISA_DIR = EDU_DIR / "PISA_system"
+_F_EQ, _F_DIFF = "pisa 2022_неравенство в образовании.xlsx", "school differentiation in PISA results.xlsx"
+_F_GROUP, _F_RES = "pisa 2022_ability grouping and tracking.xlsx", "pisa_2022_школьные ресурсы.xlsx"
+PISA22 = {
+    "mean_mat": (_F_DIFF, "Table I.2.1", 1, (0,), 9),
+    "mean_rea": (_F_DIFF, "Table I.2.2", 1, (0,), 9),
+    "mean_sci": (_F_DIFF, "Table I.2.3", 1, (0,), 9),
+    "ses_strength_mat": (_F_EQ, "Table I.B1.4.3", 0, (1,), 8),
+    "low_perf_mat": (_F_EQ, "Table I.B1.4.14", 0, (1,), 8),
+    "between_school_mat": (_F_DIFF, "Figure I.2.6", 0, (2,), 8),
+    "vocational_share": (_F_GROUP, "Figure II.4.18", 1, (5,), 110),
+    "ability_grouping": (_F_GROUP, "Figure II.4.18", 1, (7, 8), 110),
+    "student_teacher": (_F_RES, "Table II.B1.5.12", 0, (1,), 8),
+}
+
+
+def read_pisa22_key(key):
+    name, sheet, name_col, value_cols, first = PISA22[key]
+    return read_pisa22(PISA_DIR / name, sheet, name_col, value_cols, first, COUNTRIES)
+
+
+# Другое написание названий в таблицах Всемирного банка и OECD (в файле автора страны называются Egypt, Czech Republic, South Korea).
+TABLE_ALIASES = {"Egypt, Arab Rep.": "Egypt", "Czechia": "Czech Republic", "Korea": "South Korea"}
+
+
+def read_wdi(path, codes, sheet="Data"):
+    """Ряды из выгрузки World Bank: колонка «Название [КОД]», страна — по ISO3-коду, «..» — пропуск."""
+    head, *rows = read_sheet(path, sheet)
+    index = {}
+    for i, name in enumerate(head):
+        name = str(name)
+        if name.endswith("]") and "[" in name:
+            index.setdefault(name[name.rindex("[") + 1:-1], i)
+    time_i, iso_i = head.index("Time"), head.index("Country Code")
+    wanted = set(COUNTRIES.values())
+    series = {code: {} for code in codes}
+    seen = set()
+    for row in rows:
+        if len(row) <= iso_i or row[iso_i] not in wanted or not row[time_i].strip():
+            continue
+        iso3, year = row[iso_i], str(int(float(row[time_i])))
+        if (iso3, year) in seen:
+            raise ValueError(f"Повтор строки: {iso3} {year}")
+        seen.add((iso3, year))
+        for code in codes:
+            cell = row[index[code]].strip() if len(row) > index[code] else ""
+            if cell in MISSING_MARKS:
+                continue
+            try:
+                series[code].setdefault(iso3, {})[year] = float(cell)
+            except ValueError:
+                raise ValueError(f"{code}, {iso3} {year}: не число {cell!r}") from None
+    return series, []
+
 
 def file_of(code):
-    return next((path for flag, path in OTHER_FILES.items() if AUTHOR_SERIES[code].get(flag)), AUTHOR_FILE)
+    cfg = AUTHOR_SERIES[code]
+    if cfg.get("from_data2"):
+        return data2_read.source_file(cfg["from_data2"])
+    if cfg.get("from_table"):
+        return TABLES[cfg["from_table"]][0]
+    if cfg.get("from_pisa22"):
+        return PISA_DIR / PISA22[cfg["from_pisa22"]][0]
+    return next((path for flag, path in OTHER_FILES.items() if cfg.get(flag)), AUTHOR_FILE)
+
+
+def file_checksum(code):
+    """Контрольная сумма файла ряда; если к ряду добавлены значения PISA 2022 — общая сумма двух файлов."""
+    cfg = AUTHOR_SERIES[code]
+    base = sha256(file_of(code))
+    if cfg.get("fill_gaps_from_welfare"):
+        base = hashlib.sha256("\n".join(sorted([base, sha256(AUTHOR_FILE)])).encode()).hexdigest()
+    if cfg.get("append_pisa22"):
+        return hashlib.sha256("\n".join(sorted([base, files_sha256([PISA_DIR / PISA22[cfg["append_pisa22"]][0]])])).encode()).hexdigest()
+    return base
+
+
+# Ячейки welfare_df, которые не берём (по решению автора, edu-5): в долях ВВП невозможное значение, ставится пропуск.
+WELFARE_EXCLUDED = {"ExpGDP_1-4_Gov": {("ZAF", 2016)}}  # welfare_df: 4051.94 (2017: 4.06), вероятно ошибка единицы или десятичного знака
+
+# Ячейки, добавленные из welfare_df при последнем чтении: {код: [(ISO3, год)]}.
+WELFARE_FILLED = {}
 
 
 def read_all(codes):
@@ -620,6 +1272,40 @@ def read_all(codes):
         group = [c for c in codes if file_of(c) == path]
         if group:
             series.update(read_tracking(path, group)[0])
+    for key, (path, sheet, kind) in TABLES.items():
+        group = [c for c in codes if AUTHOR_SERIES[c].get("from_table") == key]
+        if group:
+            if kind == "wdi":
+                series.update(read_wdi(path, group, sheet)[0])
+            else:
+                series.update(read_tracking(path, group, sheet, aliases=TABLE_ALIASES, merge=True)[0])
+    for key in sorted({AUTHOR_SERIES[c]["from_data2"] for c in codes if AUTHOR_SERIES[c].get("from_data2")}):
+        columns = {c: AUTHOR_SERIES[c].get("d2_column", c) for c in codes if AUTHOR_SERIES[c].get("from_data2") == key}
+        series.update(data2_read.read_source(key, columns))
+    fill = [c for c in codes if AUTHOR_SERIES[c].get("fill_gaps_from_welfare")]
+    WELFARE_FILLED.clear()
+    if fill:  # ячейки, которых нет в исходной таблице, но есть в welfare_df (решение автора, ЮАР 2016-2021)
+        welfare = read_author_series(AUTHOR_FILE, fill)
+        for code in fill:
+            for iso3, by_year in welfare[code].items():
+                for year, value in by_year.items():
+                    have = series[code].get(iso3, {})
+                    years = AUTHOR_SERIES[code]["fill_gaps_from_welfare"]  # True — любые годы, иначе (первый, последний)
+                    if years is not True and not years[0] <= int(year) <= years[1]:
+                        continue
+                    if year not in have and (iso3, int(year)) not in WELFARE_EXCLUDED.get(code, ()):
+                        series[code].setdefault(iso3, have)[year] = value
+                        WELFARE_FILLED.setdefault(code, []).append((iso3, int(year)))
+    for code in codes:  # таблицы PISA 2022: отдельные ряды и добавление 2022 к рядам из edd
+        cfg = AUTHOR_SERIES[code]
+        if cfg.get("from_pisa22"):
+            series[code] = read_pisa22_key(cfg["from_pisa22"])
+        elif cfg.get("append_pisa22"):
+            for iso3, by_year in read_pisa22_key(cfg["append_pisa22"]).items():
+                have = series[code].setdefault(iso3, {})
+                if "2022" in have:
+                    raise ValueError(f"{code} {iso3} 2022: значение уже есть в основной таблице")
+                have.update(by_year)
     return series
 
 
@@ -636,7 +1322,7 @@ def read_swiid(path):
 
 def apply_corrections(series, swiid_rows, errors=KNOWN_SOURCE_ERRORS):
     """Правила из author_corrections.py. Меняет series на месте, возвращает отчёт по каждому коду."""
-    report = {code: {"scaled": None, "to_gap": [], "filled": {}} for code in series}
+    report = {code: {"scaled": None, "to_gap": [], "filled": {}, "sentinel": []} for code in series}
     for code, factor in SCALE.items():
         if code in series:
             for by_year in series[code].values():
@@ -655,6 +1341,15 @@ def apply_corrections(series, swiid_rows, errors=KNOWN_SOURCE_ERRORS):
                 if not series[code][iso3]:
                     del series[code][iso3]
                 report[code]["to_gap"].append((iso3, year))
+    for code, marks in SENTINEL_VALUES.items():
+        if code not in series:
+            continue
+        for iso3 in list(series[code]):
+            for year in [y for y, v in series[code][iso3].items() if v in marks]:
+                del series[code][iso3][year]
+                report[code]["sentinel"].append((iso3, int(year)))
+            if not series[code][iso3]:
+                del series[code][iso3]
     for code in SWIID_FILL_CODES:
         if code not in series:
             continue
@@ -683,6 +1378,6 @@ def load_author():
         "catalog": author_catalog_rows(),
         "file": AUTHOR_FILE.name,
         "sha256": sha256(AUTHOR_FILE),
-        "files": {code: (file_of(code).name, sha256(file_of(code)))
+        "files": {code: (AUTHOR_SERIES[code].get("source_label", file_of(code).name), file_checksum(code))
                   for code in codes if file_of(code) != AUTHOR_FILE},
     }
